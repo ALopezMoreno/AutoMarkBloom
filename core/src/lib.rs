@@ -34,6 +34,7 @@ pub mod export;
 pub mod growth;
 pub mod latents;
 pub mod math;
+pub mod measure;
 pub mod pack;
 pub mod par;
 pub mod rng;

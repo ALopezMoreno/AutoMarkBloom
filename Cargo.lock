@@ -20,6 +20,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "automark-tune"
+version = "0.1.0"
+dependencies = [
+ "automark-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "automark-wasm"
 version = "0.1.0"
 dependencies = [
