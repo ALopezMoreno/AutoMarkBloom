@@ -3,8 +3,8 @@
     python3 compare.py BASELINE.json OUT.png [CLIP_DIR/measurements.json ...] [--json OUT.json]
 
 BASELINE.json is `tune stats` output. Each curve's time is normalised by its
-own silhouette_angle: tau = (t - t50) / (t90 - t10), where tN is when the
-angle has made N% of its rise. A uniform speed-up of a clip cancels out, so
+own silhouette width: tau = (t - t50) / (t90 - t10), where tN is when the
+width has made N% of its rise. A uniform speed-up of a clip cancels out, so
 real clips (seconds of video) and generated flowers (t in 0..1) line up.
 The JSON output has, per clip and for the generator, the curves resampled on
 a common tau grid and the scalars that do not need a clock.
@@ -25,11 +25,15 @@ def crossing(t, y, level):
 
 
 def normalise(t, series):
-    a = np.array(series["silhouette_angle"], float)
+    # Time runs on the rise of the silhouette width: every view shows it, and
+    # real flowers that stay cup-shaped hardly change their outline angle.
+    a = np.array(series["side_width"], float)
     # Light smoothing so mask noise in the closed bud doesn't fake an early crossing.
     if len(a) >= 5:
         a = np.convolve(np.pad(a, 2, mode="edge"), np.ones(5) / 5, mode="valid")
     lo, hi = a[: max(1, len(a) // 10)].mean(), a[-max(1, len(a) // 10):].mean()
+    ang = np.array(series["silhouette_angle"], float)
+    alo, ahi = ang[: max(1, len(ang) // 10)].mean(), ang[-max(1, len(ang) // 10):].mean()
     p = (a - lo) / (hi - lo if abs(hi - lo) > 1e-9 else 1.0)
     t10, t50, t90 = (crossing(t, p, q) for q in (0.1, 0.5, 0.9))
     tau = (np.array(t) - t50) / (t90 - t10)
@@ -39,7 +43,7 @@ def normalise(t, series):
         if k == "side_width":
             y = y / y[0]
         out[k] = np.interp(TAU, tau, y, left=np.nan, right=np.nan).tolist()
-    return out, {"angle_closed": float(lo), "angle_open": float(hi), "open_width": float(np.array(series["side_width"])[-1] / series["side_width"][0]),
+    return out, {"angle_closed": float(alo), "angle_open": float(ahi), "open_width": float(np.array(series["side_width"])[-1] / series["side_width"][0]),
                  "open_aspect": float(series["side_aspect"][-1]), "rise_fraction": float((t90 - t10) / (t[-1] - t[0]))}
 
 

@@ -6,8 +6,10 @@ shared files (`automark-bloom/references/`), not in this repository, because the
 licences differ (only derived numbers and attributions belong here).
 
 - `commons_search.py "query" ...`: find flower videos on Wikimedia Commons, with licence and author (JSON lines).
-- `video_measure.py measure CLIP OUTDIR`: side-view time-lapse to silhouette width, height,
+- `video_measure.py measure CLIP OUTDIR [--seed fx,fy]`: side-view time-lapse to silhouette width, height,
   aspect and outline angle per frame, a contact sheet with masks drawn on, and a curves plot.
+  Green foliage is excluded, the mask follows the flower from a seed point, and frames whose
+  width jumps against their neighbours are skipped.
   `video_measure.py render FLOWER.json OUTDIR` renders a generated flower as a side-view video,
   to check that `measure` agrees with `measure.rs` (it does to within a few degrees and percent).
 - `ct_mesh.py FLOWER.obj OUTDIR`: segmented CT mesh (RIKEN Flower CT Volume Library) to
