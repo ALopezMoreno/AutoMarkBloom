@@ -109,7 +109,7 @@ fn transfer() -> Value {
                 let mut h = vec![[0.0; 2]; NH];
                 h[0][0] = 0.8;
                 h[1][0] = -0.25;
-                for (i, ab) in h.iter_mut().enumerate().skip(1).take(9) {
+                for ab in h.iter_mut().skip(1).take(9) {
                     let amp = 0.06;
                     ab[0] += rng.range(-amp, amp);
                     ab[1] += rng.range(-amp, amp);
