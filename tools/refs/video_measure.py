@@ -55,7 +55,7 @@ def sample_frames(path, n, start, end):
     return frames
 
 
-def mask_flower(img, seed=None, not_green=True):
+def mask_flower(img, seed=None, not_green=True, hue=None):
     """Foreground mask of the flower, stem cut off. Returns (mask, flower_rows) or (None, None).
 
     Foreground is colour far from the background sampled at the image border.
@@ -70,6 +70,14 @@ def mask_flower(img, seed=None, not_green=True):
     dist = np.linalg.norm(lab - bg, axis=2)
     d8 = np.clip(dist * (255.0 / max(dist.max(), 1e-6)), 0, 255).astype(np.uint8)
     thr, m = cv2.threshold(d8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if hue is not None:
+        # Petal colour instead of background distance, for strongly coloured
+        # flowers on a background that changes (light drifts, foliage behind).
+        hsv = cv2.cvtColor(cv2.GaussianBlur(img, (5, 5), 0), cv2.COLOR_BGR2HSV)
+        lo, hi = hue
+        hh = hsv[..., 0]
+        inside = (hh >= lo) & (hh <= hi) if lo <= hi else (hh >= lo) | (hh <= hi)
+        m = ((inside & (hsv[..., 1] >= 60) & (hsv[..., 2] >= 50)) * 255).astype(np.uint8)
     if not_green:
         hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
         green = (hsv[..., 0] >= 30) & (hsv[..., 0] <= 90) & (hsv[..., 1] >= 60)
@@ -126,6 +134,8 @@ def measure(args):
     rec, thumbs, prev = [], [], None
     seed = None
     last_area = None
+    run = 0
+    hue = tuple(int(v) for v in args.hue.split(",")) if args.hue else None
     for t, img in frames:
         if roi:
             x, y, rw, rh = roi
@@ -136,14 +146,17 @@ def measure(args):
         if seed is None:
             fx, fy = (float(v) for v in args.seed.split(","))
             seed = (fx * img.shape[1], fy * img.shape[0])
-        m, rows = mask_flower(img, seed, not args.keep_green)
+        m, rows = mask_flower(img, seed, not args.keep_green, hue)
         # A mask that suddenly grows by more than half has swallowed something
         # touching the flower (a table edge, a neighbour): skip that frame.
-        if m is not None and last_area and m.sum() > 1.5 * last_area:
+        # After three skips in a row the growth is taken as real (fast opening).
+        if m is not None and last_area and m.sum() > 1.5 * last_area and run < 3:
             m, rows = None, None
             r_skip = True
+            run += 1
         else:
             r_skip = False
+            run = 0
         if m is not None:
             last_area = float(m.sum())
         if m is not None:  # follow the flower: next frame's seed is this mask's centre
@@ -269,6 +282,7 @@ if __name__ == "__main__":
     m.add_argument("--end", type=float, default=None)
     m.add_argument("--roi", default=None)
     m.add_argument("--seed", default="0.5,0.5", help="where the flower is in the first frame, as fractions of width,height")
+    m.add_argument("--hue", default=None, help="mask by petal hue lo,hi (OpenCV 0-179, wraps if lo > hi), e.g. 140,10 for pink")
     m.add_argument("--keep-green", action="store_true", help="count green pixels as flower (for green flowers)")
     r = sub.add_parser("render")
     r.add_argument("flower")
