@@ -1,8 +1,8 @@
 //! Species = the ranges a plant's traits are drawn from.
 //!
 //! Nothing species-specific is hard-coded elsewhere: a plant seed draws one
-//! value from each range here. `peony()` is the only built-in preset; other
-//! species (dahlia, ...) are JSON files with the same fields.
+//! value from each range here. `peony()` and `rose()` are the built-in
+//! presets; other species (dahlia, ...) are JSON files with the same fields.
 
 use serde::{Deserialize, Serialize};
 
@@ -190,6 +190,75 @@ impl Species {
             layer_jitter: 0.4,
             petal_type_weights: [0.3, 0.6, 0.1],
             twist_clockwise: 0.5,
+        }
+    }
+
+    /// Hybrid-tea rose: a tall, pointed bud of thin, smooth petals wrapped
+    /// tightly round a small centre, about five to a whorl in staggered
+    /// layers, opening outside-in to reflexed guard petals and a high,
+    /// still-furled centre.
+    ///
+    /// Tuned on seeds 1-16 against the RIKEN CT rose and rose time-lapses:
+    /// open petal chord angles, compared by rank from outer to inner, are
+    /// within about 6 degrees RMS of the CT rose's 47 petals; open height /
+    /// width is 0.43 (CT 0.44); the open flower is 2.84 bud widths across
+    /// (time-lapses about 2.8). Petal count runs 21-42 (CT 47).
+    pub fn rose() -> Self {
+        Species {
+            name: "rose".into(),
+            opening: OpeningShape { angle: [0.3, 1.8], curl: [0.9, 0.1], profile: 2.6 },
+            layers: [7, 10],
+            aspect: [1.35, 1.6],
+            max_thickness: [0.03, 0.045],
+            edge_thickness: [0.3, 0.45],
+            crumple_room: [0.15, 0.35],
+            inhibit_sigma: [0.42, 0.55],
+            inhibit_threshold: [0.45, 0.6],
+            init_prob: [0.35, 0.55],
+            stagger: [0.4, 0.7],
+            up_prob: [0.55, 0.75],
+            lateral_prob: [0.6, 0.8],
+            inner_height: [0.85, 0.95],
+            phi_base: [0.45, 0.45],
+            phi_top_gap: [0.06, 0.06],
+            growth_stages: [10, 13],
+            growth_rate: [0.08, 0.12],
+            quiet_growth: [0.4, 0.6],
+            edge_boost: [0.2, 0.5],
+            activity_base: [0.25, 0.4],
+            activity_neighbor: [0.3, 0.5],
+            pressure_inhibition: [0.5, 0.9],
+            petal_stiffness: [90.0, 150.0],
+            layer_freedom: [1.0, 2.0],
+            sepal_stiffness: [10.0, 25.0],
+            sepal_growth: [0.04, 0.1],
+            growth_correlation: [2.0, 3.0],
+            growth_persistence: [0.6, 0.85],
+            growth_anisotropy: [0.0, 0.25],
+            zigzag_bending: [5.0, 8.0],
+            bud_egg: [0.05, 0.1],
+            bud_point: [0.25, 0.4],
+            core_size: [0.55, 0.75],
+            size_potential: [0.7, 0.9],
+            cup_inner: [0.75, 0.95],
+            cup_outer: [0.0, 0.2],
+            fold_inner: [0.0, 0.1],
+            fold_outer: [0.3, 0.6],
+            onset_spread: [0.5, 0.8],
+            latent_noise: [0.05, 0.12],
+            vigour: [0.85, 1.1],
+            layer_jitter: 0.3,
+            petal_type_weights: [0.2, 0.75, 0.05],
+            twist_clockwise: 0.5,
+        }
+    }
+
+    /// A built-in preset by name ("peony", "rose").
+    pub fn builtin(name: &str) -> Option<Self> {
+        match name {
+            "peony" => Some(Self::peony()),
+            "rose" => Some(Self::rose()),
+            _ => None,
         }
     }
 

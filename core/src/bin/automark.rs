@@ -26,8 +26,10 @@ fn main() {
             "--flower" => flower = value(i).parse().expect("--flower takes a u64"),
             "--json" => json = Some(value(i).to_string()),
             "--species" => {
-                let text = std::fs::read_to_string(value(i)).expect("read species file");
-                species = Species::from_json(&text).expect("parse species file");
+                species = Species::builtin(value(i)).unwrap_or_else(|| {
+                    let text = std::fs::read_to_string(value(i)).expect("read species file");
+                    Species::from_json(&text).expect("parse species file")
+                });
             }
             "--relax" => settings.relax_iterations = value(i).parse().expect("--relax takes a number"),
             "--open" => open = Some(value(i).parse().expect("--open takes a frame count")),
@@ -41,14 +43,14 @@ fn main() {
                 step = 1;
             }
             other => {
-                eprintln!("unknown argument {other}\nusage: automark --seed N [--flower K] --json out.json [--species file.json] [--relax N] [--preview] [--frames] [--open N]");
+                eprintln!("unknown argument {other}\nusage: automark --seed N [--flower K] --json out.json [--species rose|peony|file.json] [--relax N] [--preview] [--frames] [--open N]");
                 exit(2);
             }
         }
         i += step;
     }
     let Some(seed) = seed else {
-        eprintln!("usage: automark --seed N [--flower K] --json out.json [--species file.json] [--relax N] [--preview] [--frames] [--open N]");
+        eprintln!("usage: automark --seed N [--flower K] --json out.json [--species rose|peony|file.json] [--relax N] [--preview] [--frames] [--open N]");
         exit(2);
     };
     let bud = grow_bud(PlantSeed(seed), flower, &species, &settings);
