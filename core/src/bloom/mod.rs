@@ -99,6 +99,19 @@ pub fn bud_inputs(bud: &Bud) -> Vec<Input> {
             Input { name: d.name.clone(), scope, dims: d.dims, values, labels: d.labels.clone() }
         })
         .collect();
+    if let Some(o) = &bud.species.outline {
+        // Grown petal outlines (see `outline`): the plant's field from its
+        // own stream, each petal's blade from the flower's.
+        use crate::traits::STREAM_OUTLINE;
+        let plant = crate::outline::plant_params(o, &mut bud.seed.rng(STREAM_OUTLINE));
+        let seed = crate::rng::derive(bud.seed.flower_seed(bud.flower.index), STREAM_OUTLINE);
+        let d: Vec<f64> = depth.values.iter().map(|v| v[0]).collect();
+        let rows = bud.sheets.first().map_or(2, |s| s.grid().1);
+        let grown = crate::outline::petal_outlines(&plant, o, seed, &d, rows);
+        let input = |name: &str, dims: usize, values: Vec<Vec<f64>>| Input { name: name.into(), scope: Scope::Petal, dims, values, labels: None };
+        inputs.push(input("outline", rows, grown.iter().map(|g| g.0.clone()).collect()));
+        inputs.push(input("frill", 1, grown.iter().map(|g| vec![o.frill_gain * g.1]).collect()));
+    }
     if !inputs.iter().any(|i| i.name == depth.name) {
         inputs.push(depth);
     }

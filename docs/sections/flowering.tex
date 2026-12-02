@@ -1,5 +1,5 @@
 \section{Flowering: the per-flower Markov chain}\label{sec:flowering}
-\stagebox{\statusbuilt}{\src{core/src/bloom/mod.rs}, \src{core/src/bloom/program.rs}, \src{core/src/bloom/channels.rs}, \src{core/src/bloom/consume.rs}, \src{core/src/bloom/relax.rs}, \src{core/src/bloom/contact.rs}}
+\stagebox{\statusbuilt}{\src{core/src/bloom/mod.rs}, \src{core/src/bloom/program.rs}, \src{core/src/bloom/channels.rs}, \src{core/src/bloom/consume.rs}, \src{core/src/bloom/relax.rs}, \src{core/src/bloom/contact.rs}, \src{core/src/outline.rs}}
 
 Flowering opens the packed bud. It takes each petal's packed sheet and the
 latent channels the bud hands over (\cref{sec:channels}), and steps the whole
@@ -189,6 +189,22 @@ on springs along the petal ($\sqrt{(1+e^2)/2}$ on diagonals), where $f_u$ runs
 across the petal, $f$ from base to tip, and asym is \texttt{asymmetry}. So the margins want to be longer than the midline and
 ruffle. Thickness thins with area, $t = t_0\,\max(A, 1)^{-0.6}$, where $A$ is
 the local product of length, width and margin factors.
+
+\paragraph{Grown outlines.} A species with an \texttt{outline} setting grows
+one flat blade per petal from a Fourier growth field (\texttt{core/src/blade.rs}:
+the plant draws the field once, sharpened by a per-plant \texttt{point} and,
+from inner to outer layer, changed by \texttt{depth\_a1}; each petal grows with
+its own noise and logistic-map instability). The blade's width at each row
+height, relative to its widest row, becomes the petal channel
+\texttt{outline}, and the spread of its logistic-map multipliers, times
+\texttt{frill\_gain}, becomes \texttt{frill}. As the channel \texttt{shape}
+grows on the petal's clock, each row's width factor moves from 1 toward
+$o_v\,\max_v b_v / b_v$ (clamped to $[0.25, 8]$), where $b_v$ is the bud
+row's half-width and $o_v$ the blade's, so the widest row keeps its width; and
+\texttt{frill}$\times$\texttt{shape} adds to \texttt{edge}. A rose petal cut
+to a point by tiling a pointed bud therefore opens broad and rounded, while a
+peony with a pointed, chaotic field opens pointed and frilled. Only the
+opening reads these channels, so the bud and its digests are unchanged.
 
 With all channels at their neutral values the pose is the packed bud exactly
 (a test checks this to $10^{-9}$).

@@ -35,7 +35,7 @@ fn by_layer(pair: [f64; 2], profile: f64) -> Rule {
 pub fn default_program(species: &Species) -> Vec<ChannelSpec> {
     let shape = &species.opening;
     let petal = |n: &str, rule: Rule, d: f64| ChannelSpec::new(n, Scope::Petal, 1, rule, vec![d]);
-    vec![
+    let mut specs = vec![
         // Bud latents (see `latents`). The bud supplies these; the defaults
         // only apply if it does not. Lengths and widths are ratios to the
         // bud petal; cup and base_fold run 0..1; twist is a direction.
@@ -88,5 +88,18 @@ pub fn default_program(species: &Species) -> Vec<ChannelSpec> {
         // Crumples from the bud partly stretch out as the petal expands.
         petal("ruffle_target", Rule::Fixed, 0.6),
         petal("ruffle", growth("ruffle_target", 1.0, 0.0, false), 1.0),
-    ]
+    ];
+    if species.outline.is_some() {
+        // Grown outline (see `outline`): each row's width moves toward the
+        // blade's profile as `shape` grows, and the margin grows by `frill`.
+        let rows = crate::sheet::NV;
+        specs.push(ChannelSpec::new("outline", Scope::Petal, rows, Rule::Fixed, vec![1.0; rows]));
+        specs.push(petal("frill", Rule::Fixed, 0.0));
+        specs.push(petal(
+            "shape",
+            Rule::Growth { target: 1.0.into(), gain: 1.0.into(), bias: 0.0.into(), rate: "rate".into(), onset: "onset".into(), duration: OPEN_DURATION.into(), monotone: true },
+            0.0,
+        ));
+    }
+    specs
 }

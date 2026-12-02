@@ -27,14 +27,17 @@
 //! Output is the shared flower JSON (`export::flower_json`).
 
 pub mod bloom;
+pub mod blade;
 pub mod ca;
 pub mod channels;
+pub mod efd;
 pub mod energy;
 pub mod export;
 pub mod growth;
 pub mod latents;
 pub mod math;
 pub mod measure;
+pub mod outline;
 pub mod pack;
 pub mod par;
 pub mod rng;
