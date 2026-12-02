@@ -1,4 +1,4 @@
-//! tune stats  --seeds A..B [--flower K] [--species file.json] [--opening a_in,a_out,c_in,c_out,profile] [--bud-only] [--frames N] --out stats.json
+//! tune stats  --seeds A..B [--flower K] [--species file.json] [--opening a_in,a_out,c_in,c_out,profile[,len_in,len_out]] [--bud-only] [--frames N] --out stats.json
 //! tune species   (prints the built-in peony ranges as JSON)
 //! tune screen --seeds A..B [--species file.json] [--bud-only] [--frames N] --out screen.json
 //!
@@ -8,7 +8,8 @@
 //! seed-to-seed spread (common random numbers: the same seeds everywhere).
 //! `--opening` sets the species' opening shape, which species JSON does not
 //! carry: inner and outer open angle (radians from upright), inner and outer
-//! curl, and the layer profile exponent.
+//! curl, the layer profile exponent, and optionally inner and outer
+//! lengthening.
 //! Threads: TUNE_THREADS (default: cores); each flower runs single-threaded.
 
 use automark_core::measure::Stats;
@@ -18,7 +19,7 @@ use serde_json::json;
 use std::process::exit;
 
 fn usage() -> ! {
-    eprintln!("usage: tune stats|screen --seeds A..B [--flower K] [--species file.json] [--opening a_in,a_out,c_in,c_out,profile] [--bud-only] [--frames N] --out file.json");
+    eprintln!("usage: tune stats|screen --seeds A..B [--flower K] [--species file.json] [--opening a_in,a_out,c_in,c_out,profile[,len_in,len_out]] [--bud-only] [--frames N] --out file.json");
     exit(2)
 }
 
@@ -54,7 +55,7 @@ fn main() {
             }
             "--opening" => {
                 let v: Vec<f64> = val().split(',').map(|x| x.parse().unwrap_or_else(|_| usage())).collect();
-                if v.len() != 5 {
+                if v.len() != 5 && v.len() != 7 {
                     usage()
                 }
                 opening = Some(v);
@@ -79,6 +80,9 @@ fn main() {
         species.opening.angle = [o[0], o[1]];
         species.opening.curl = [o[2], o[3]];
         species.opening.profile = o[4];
+        if o.len() == 7 {
+            species.opening.length = [o[5], o[6]];
+        }
     }
     let threads = std::env::var("TUNE_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
     let seeds: Vec<u64> = seeds.collect();

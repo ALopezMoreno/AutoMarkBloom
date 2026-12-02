@@ -132,13 +132,26 @@ pub struct OpeningShape {
     /// own `cup` latent adds to it (about 1 = still curled like the bud).
     pub curl: [f64; 2],
     pub profile: f64,
+    /// How much each layer's petals lengthen while opening, as a multiple of
+    /// the length the bud asks for (1 = as the bud asks). Unlike the other
+    /// pairs this one runs linearly across the layers, not by `profile`. Peony inner petals
+    /// lengthen far more than the guard petals, which lifts the open flower
+    /// into a deep cup instead of a flat, lily-like disc.
+    #[serde(default = "unit_pair")]
+    pub length: [f64; 2],
+}
+
+fn unit_pair() -> [f64; 2] {
+    [1.0, 1.0]
 }
 
 impl Default for OpeningShape {
-    /// Peony: incurved inner petals around a cupped centre, guard petals
-    /// opened out to the sepals.
+    /// Peony: incurved inner petals that lengthen into a tall, cupped
+    /// centre, guard petals opened to about 60 degrees.
     fn default() -> Self {
-        OpeningShape { angle: [0.35, 1.65], curl: [0.8, 0.15], profile: 3.0 }
+        // Fitted to three side-view peony time-lapses (open height / width
+        // about 0.8, outline about 60 degrees from upright).
+        OpeningShape { angle: [0.35, 1.05], curl: [0.8, 0.15], profile: 3.0, length: [4.0, 1.0] }
     }
 }
 
