@@ -28,6 +28,12 @@ what gets published as the readable web version.
 | `macros.tex` | Shared notation and the sync date and commit |
 | `figures/ca-*.tex` | Worked automaton example, generated (see below) |
 
+## Citations
+
+Sources cited here come from `../references.bib` (readable list in
+`../REFERENCES.md`). A section that starts relying on a new paper or data
+source adds it there in the same change.
+
 ## Keeping it in sync
 
 Each section opens with a `\stagebox{status}{sources}` line naming the code it
