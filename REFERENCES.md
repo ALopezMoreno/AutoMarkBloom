@@ -31,7 +31,7 @@ Last checked: 2 December 2026.
 | Alex Tr, [Time-lapse of opening red rose isolated on black background](https://commons.wikimedia.org/wiki/File:Time-lapse_of_opening_red_rose_isolated_on_black_background.Blooming_red_roses_flower_buds.webm), Wikimedia Commons `[AlexTrRoseCommons]` | CC BY 3.0 | `commons-red-rose-on-black` |
 | SardonicMeow, [Time lapse of a gardenia flower opening](https://commons.wikimedia.org/wiki/File:Time_lapse_of_a_gardenia_flower_opening.webm), Wikimedia Commons `[SardonicMeowGardeniaCommons]` | CC BY 3.0 | `commons-gardenia-opening` |
 | Openfootage, [Timelapse peony opening bloom](https://www.openfootage.net/timelapse-peony/) (PAL download) `[OpenfootagePeony]` | CC BY 4.0 (PAL/NTSC downloads only; HD is royalty-free, not CC) | `openfootage-peony-pal` |
-| Leaves and Spines, two peony time-lapses on YouTube, both 'Sarah Bernhardt' (identified by Andres), supplied by Andres `[LeavesAndSpinesPeonies]` | Not stated: measurement only, never redistributed | `andres-peony-a`, `andres-peony-b`. Video URLs still to be added. |
+| Leaves and Spines, two peony time-lapses on YouTube, supplied by Andres: `andres-peony-a` (top view) is 'Sarah Bernhardt' and `andres-peony-b` (side view) is likely 'Jules Elie' `[LeavesAndSpinesPeonies]` | Not stated: measurement only, never redistributed | `andres-peony-a`, `andres-peony-b`. Video URLs still to be added. |
 | iNaturalist contributors, garden rose (5,478) and garden peony (about 1,144) observation photos, via the iNaturalist API `[iNaturalistGardenRoses]` | CC0 or CC BY only (roses: 3,825 CC BY, 1,653 CC0) | Shape and colour references. Per-photo credits in each folder's `CREDITS.csv`; credit CC BY photos individually wherever one is shown. |
 
 **Still to add when used:**
