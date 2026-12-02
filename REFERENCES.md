@@ -36,8 +36,40 @@ Last checked: 2 December 2026.
 
 **Still to add when used:**
 
-- **Sketchfab scans** (about 26 rose and peony models): cite each model separately (title, author, URL, licence) once downloaded.
 - **GBIF**: nothing has been downloaded through GBIF yet (the photos above came straight from iNaturalist). If a GBIF download is used, cite its download DOI.
+
+## Sketchfab scans
+
+26 rose and peony models (21 roses, 5 peonies), downloaded 2 December 2026 as glTF into `automark-bloom/references/raw/sketchfab/` in project files, with `CREDITS.csv`. Licences are as Sketchfab lists them. Credit each model by title, author and link wherever it is shown or measured.
+
+| Model | Author (Sketchfab user) | Licence | Key |
+|---|---|---|---|
+| [Baby Sun Rose Plant - #AgisoftNatureChallenge](https://sketchfab.com/3d-models/03a8c2795af344c4aa37b2ef9e268468) | DuckbillStudio | CC Attribution | `SketchfabRose03a8c279` |
+| [Pink rose](https://sketchfab.com/3d-models/3a56a21aae594934aae7f9daa1bfd5b4) | edemaistre | CC Attribution | `SketchfabRose3a56a21a` |
+| [Dried Roses Bouquet - Floral Scan](https://sketchfab.com/3d-models/402db57f1c3b46f8946376f8e402db4a) | David.Antalek | CC Attribution | `SketchfabRose402db57f` |
+| [Rose Branch](https://sketchfab.com/3d-models/42b44a59993847d58ae0cf5ef8cef4b7) | thesidekick | CC Attribution | `SketchfabRose42b44a59` |
+| [Rose Scan](https://sketchfab.com/3d-models/48bc8f9448184489807301064d5dd538) | 0BNDT | CC Attribution | `SketchfabRose48bc8f94` |
+| [Pink Rose](https://sketchfab.com/3d-models/60514b3b9bf244dea1ea8f3c8f6c6124) | mtaesiri | CC Attribution | `SketchfabRose60514b3b` |
+| [rose flower](https://sketchfab.com/3d-models/65df7c2d34ca47d4ae0c0e2b91850ee7) | scanimat | CC Attribution | `SketchfabRose65df7c2d` |
+| [Red rose](https://sketchfab.com/3d-models/74520e87c3ed46898668c83356dd9cfa) | thesidekick | CC Attribution | `SketchfabRose74520e87` |
+| [Sharme Rose in 2022 Spring (シャルム）](https://sketchfab.com/3d-models/7ca6e40fb7b1413dada653114b80e418) | Akiko_NAKAMUR | CC Attribution | `SketchfabRose7ca6e40f` |
+| [Dried Yellow Rose](https://sketchfab.com/3d-models/829c589920cd4991bd563f383956ec4a) | 3rik | CC Attribution | `SketchfabRose829c5899` |
+| [Elina Rose 2022 Spring](https://sketchfab.com/3d-models/a4b9350d30e746f89888b293f3313ab0) | Akiko_NAKAMUR | CC Attribution | `SketchfabRosea4b9350d` |
+| [Rose scan](https://sketchfab.com/3d-models/ac1065a7331a4532b5548dcf70599e57) | marcodesimone888 | CC Attribution | `SketchfabRoseac1065a7` |
+| [Rose in a pot](https://sketchfab.com/3d-models/b18150226582443aa0cfeeae531f3503) | thesidekick | CC Attribution | `SketchfabRoseb1815022` |
+| [Rose Yokohama（ローズ・ヨコハマ）](https://sketchfab.com/3d-models/b3b0aa33f8484bd3b003c2902399c7ac) | Akiko_NAKAMUR | CC Attribution | `SketchfabRoseb3b0aa33` |
+| [Rose](https://sketchfab.com/3d-models/c269c1cbac29486b969f6a926612298e) | scaniverse | CC Attribution | `SketchfabRosec269c1cb` |
+| [Distant Drams Rose 2022 Spring](https://sketchfab.com/3d-models/c348ab02dbdf47da965a599adc547d7c) | Akiko_NAKAMUR | CC Attribution | `SketchfabRosec348ab02` |
+| [Rose Odeur d'Amour in 2022 Spring (オドゥールダムール）](https://sketchfab.com/3d-models/c3726e993dc74e1e8e704fb6eb066864) | Akiko_NAKAMUR | CC Attribution | `SketchfabRosec3726e99` |
+| [Rose scan for Valentine's Day 2023](https://sketchfab.com/3d-models/d61b6e544bca4e8fa4921f4ba80384e4) | Austin.Beaulier | Free Standard (not CC; keep out of the repo) | `SketchfabRosed61b6e54` |
+| [Pierre de Ronsard rose (ピエール・ドゥ・ロンサール)](https://sketchfab.com/3d-models/da4cbadd69c544368bb0fe2c128b1685) | Akiko_NAKAMUR | CC Attribution | `SketchfabRoseda4cbadd` |
+| [Flower-Rose](https://sketchfab.com/3d-models/e010a0d8949f47d68604cc31749210ee) | dillandylan | CC Attribution | `SketchfabRosee010a0d8` |
+| [Preserved Rose with Grass Decoration](https://sketchfab.com/3d-models/f61ea994f0824a64860ed2dcbe445995) | FireSky_X | CC Attribution | `SketchfabRosef61ea994` |
+| [Pink Peony](https://sketchfab.com/3d-models/1ce8ca97769a439aa83ee1e13fd75db7) | thesidekick | CC Attribution | `SketchfabPeony1ce8ca97` |
+| [Peony Scan](https://sketchfab.com/3d-models/362706d5511c4250bc419c6f5ef4f2ae) | jeanniehuang | CC Attribution | `SketchfabPeony362706d5` |
+| [Peony](https://sketchfab.com/3d-models/4a90c5fa3d824d1d87cd63bbae14ca59) | terrielsimmons | CC Attribution | `SketchfabPeony4a90c5fa` |
+| [Peony Scan](https://sketchfab.com/3d-models/7141040d03dd47be862414f1e4e23709) | jeanniehuang | CC Attribution | `SketchfabPeony7141040d` |
+| [Peony point cloud](https://sketchfab.com/3d-models/abb162b6d1df49ec9cfa85ad4ca775e6) | terrielsimmons | CC Attribution | `SketchfabPeonyabb162b6` |
 
 ## Shape description and morphometrics
 
