@@ -67,6 +67,9 @@ pub struct Bud {
     pub frames: Vec<pack::StageFrame>,
     /// Latent quantities handed to the opening stage.
     pub channels: channels::Channels,
+    /// Each petal's accumulated tissue growth (per node, along and across),
+    /// in the order of `sheets`. Not exported; the opening reads it.
+    pub growth: Vec<growth::Growth>,
 }
 
 /// Grow flower `flower_index` of plant `seed`. Traits are drawn per plant;
@@ -102,7 +105,7 @@ pub fn grow_bud(seed: PlantSeed, flower_index: u64, species: &Species, settings:
         channels::Kind::State,
         vec![report.envelope_end],
     );
-    Bud { seed, species: species.clone(), plant, flower, traits, shells, layout, sheets, report, frames, channels }
+    Bud { seed, species: species.clone(), plant, flower, traits, shells, layout, sheets, report, frames, channels, growth }
 }
 
 /// Canonical output for a flower: peony species, default settings, final

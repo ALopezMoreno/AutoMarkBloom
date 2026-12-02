@@ -131,7 +131,7 @@ fn psi_of(x: usize, y: usize) -> f64 {
 }
 
 /// Linear interpolation of per-sector values across psi in [-pi/2, pi/2].
-fn sector_lerp(v: &[f64], psi: f64) -> f64 {
+pub fn sector_lerp(v: &[f64], psi: f64) -> f64 {
     let n = v.len();
     let f = ((psi + FRAC_PI_2) / PI * (n - 1) as f64).clamp(0.0, (n - 1) as f64);
     let i = (math::floor(f) as usize).min(n - 2);

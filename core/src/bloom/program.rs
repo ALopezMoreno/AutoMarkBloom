@@ -43,7 +43,6 @@ pub fn default_program(species: &Species) -> Vec<ChannelSpec> {
         petal("onset", Rule::Fixed, 0.0).exported(),
         petal("target_length", Rule::Fixed, 1.5),
         petal("target_width", Rule::Fixed, 1.3),
-        petal("edge_growth", Rule::Fixed, 1.0),
         petal("cup", Rule::Fixed, 0.5),
         petal("base_fold", Rule::Fixed, 0.3),
         petal("twist", Rule::Fixed, 0.0),
@@ -55,7 +54,6 @@ pub fn default_program(species: &Species) -> Vec<ChannelSpec> {
         // widths gain more than lengths so open petals stay broad and overlap.
         petal("length", growth("target_length", 1.0, 0.0, true), 1.0).exported(),
         petal("width", growth("target_width", 1.6, 0.0, true), 1.0).exported(),
-        petal("edge", growth("edge_growth", 0.25, 0.0, true), 0.0),
         petal("cupping", growth("cup", 1.0, 0.0, false), 0.0),
         petal("reflex", growth("base_fold", 0.6, 0.0, false), 0.0),
         petal("asymmetry", growth("twist", 0.08, 0.0, false), 0.0),
@@ -75,16 +73,14 @@ pub fn default_program(species: &Species) -> Vec<ChannelSpec> {
         petal("curl_keep", by_layer(shape.curl, shape.profile), shape.curl[0]),
         petal("memory", growth("cup", 0.6, "curl_keep", false), 1.0),
         petal("wrap", growth("cup", 0.5, "curl_keep", false), 1.0),
-        // Crumples from the bud partly stretch out as the petal expands.
-        petal("ruffle_target", Rule::Fixed, 0.6),
-        petal("ruffle", growth("ruffle_target", 1.0, 0.0, false), 1.0),
     ];
     if species.outline.is_some() {
         // Grown outline (see `outline`): each row's width moves toward the
-        // blade's profile as `shape` grows, and the margin grows by `frill`.
+        // blade's profile as `shape` grows, and its margin grows as fast as
+        // the blade's did (`margin`).
         let rows = crate::sheet::NV;
         specs.push(ChannelSpec::new("outline", Scope::Petal, rows, Rule::Fixed, vec![1.0; rows]));
-        specs.push(petal("frill", Rule::Fixed, 0.0));
+        specs.push(ChannelSpec::new("margin", Scope::Petal, 2 * rows, Rule::Fixed, vec![1.0; 2 * rows]));
         specs.push(petal(
             "shape",
             Rule::Growth { target: 1.0.into(), gain: 1.0.into(), bias: 0.0.into(), rate: "rate".into(), onset: "onset".into(), duration: OPEN_DURATION.into(), monotone: true },

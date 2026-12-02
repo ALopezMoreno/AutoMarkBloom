@@ -44,7 +44,7 @@ impl Default for RelaxSettings {
             dt_max: 0.06,
             k_stretch: 40.0,
             k_shear: 10.0,
-            k_bend: 20.0,
+            k_bend: 80.0,
             k_pose: 2.0,
             k_contact: 1500.0,
             k_core: 400.0,
@@ -62,6 +62,9 @@ pub struct Grid {
     /// The same petal as first laid on its shell, before packing.
     pub laid: Vec<[f64; 3]>,
     pub thick: Vec<f64>,
+    /// Tissue growth over the bud stage per node, (along, across) the
+    /// petal; empty for none.
+    pub growth: Vec<[f64; 2]>,
     pub nu: usize,
     pub nv: usize,
 }
@@ -83,6 +86,9 @@ pub struct Flower {
     fire: Option<(Vec<[f64; 3]>, f64, f64, usize)>,
     pub shells: Shells,
     pub cap: f64,
+    /// Mean spring length of the packed bud, the grid spacing bending
+    /// stiffness is quoted at.
+    pub h_ref: f64,
 }
 
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -106,7 +112,7 @@ impl Flower {
         let (mut x, mut thick, mut owner) = (vec![], vec![], vec![]);
         for (p, g) in grids.iter().enumerate() {
             offset.push(x.len());
-            petals.push(Petal::from_bud(&g.pos, &g.laid, &g.thick, g.nu, g.nv));
+            petals.push(Petal::from_bud(&g.pos, &g.laid, &g.thick, &g.growth, g.nu, g.nv));
             x.extend_from_slice(&g.pos);
             thick.extend_from_slice(&g.thick);
             owner.extend(std::iter::repeat_n(p, g.pos.len()));
@@ -116,7 +122,17 @@ impl Flower {
         let mut contacts = Contacts::new(&layout, s.contact_samples);
         contacts.rebuild(&x, Self::skin_reach(cap).1);
         let (pose, anchor) = (x.clone(), x.clone());
-        Flower { petals, offset, x, thick, owner, pose, contacts, anchor, fire: None, shells: shells.clone(), cap }
+        let (mut hs, mut hn) = (0.0, 0.0);
+        for (p, pt) in petals.iter().enumerate() {
+            for &(a, b, dir) in &pt.springs {
+                if dir != Dir::Diagonal {
+                    hs += norm(sub(x[offset[p] + a], x[offset[p] + b]));
+                    hn += 1.0;
+                }
+            }
+        }
+        let h_ref = hs / f64::max(hn, 1.0);
+        Flower { petals, offset, x, thick, owner, pose, contacts, anchor, fire: None, shells: shells.clone(), cap, h_ref }
     }
 
     /// Verlet skin and contact search reach for a thickness cap.
@@ -133,6 +149,9 @@ impl Flower {
             let o = self.offset[p];
             for (k, &(a, b, dir)) in pt.springs.iter().enumerate() {
                 let kk = if dir == Dir::Diagonal { s.k_shear } else { s.k_stretch };
+                // Stretching stiffness goes as thickness: thin margins
+                // give way to growth before thick bases do.
+                let kk = kk * 0.5 * (pt.thick0[a] + pt.thick0[b]) / self.cap;
                 let d = sub(x[o + a], x[o + b]);
                 let l = norm(d).max(1e-12);
                 let ex = l - t[p].rest[k];
@@ -143,8 +162,13 @@ impl Flower {
             }
             let (nu, nv) = (pt.nu, pt.nv);
             let mut bend = |a: usize, b: usize, c: usize| {
+                // A sheet's bending energy per second difference goes as
+                // t^3 / h^2 for node spacing h: where the pose packs nodes
+                // close (a narrow tip), the same curvature is a smaller
+                // second difference and must cost as much.
                 let tb = pt.thick0[b - o] / self.cap;
-                let kk = s.k_bend * tb * tb * tb;
+                let h = 0.5 * (norm(sub(pose[a], pose[b])) + norm(sub(pose[b], pose[c]))) / self.h_ref;
+                let kk = s.k_bend * tb * tb * tb / (h * h).max(1e-4);
                 let mut r = [0.0; 3];
                 for i in 0..3 {
                     r[i] = (x[a][i] - pose[a][i]) - 2.0 * (x[b][i] - pose[b][i]) + (x[c][i] - pose[c][i]);

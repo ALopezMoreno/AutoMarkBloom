@@ -17,15 +17,16 @@ with neighbours shapes the result. The model copies that split:
   quantity moves toward its goal over time; the only noise is a slowly drifting
   rate per petal;
 \item a \emph{pose} (\cref{sec:opening-pose}) turns the channels into where
-  each petal would like to be: its centre line, width, cup, splay and
-  crumples, plus rest lengths and thickness;
+  each petal would like to be: its centre line, width, cup and splay, plus
+  rest lengths (the tissue it grew) and thickness;
 \item a \emph{relaxation} (\cref{sec:opening-relax}) pulls the petals toward
   their poses while keeping them from passing through each other or the core.
 \end{itemize}
 Curl, reflex, cup and splay are therefore prescribed shapes that bending and a
-weak pose spring pull toward, not the product of differential growth. Only the
-margin ruffling (edge growth and left-right asymmetry) comes from differential
-rest lengths.
+weak pose spring pull toward, not the product of differential growth. Waves,
+frills and crumples are not prescribed: they come from rest lengths, the tissue
+each part of the petal grew, which has no room in the smooth pose and must
+buckle. No channel sets how frilled a petal is.
 
 \paragraph{Time.} The opening runs from $t=0$ (the bud) to $t=1$ in
 $N = 24$ steps of $\Delta t = 1/24$ by default. Step $k$ advances every channel
@@ -126,7 +127,6 @@ Channel & Rule & Meaning \\
 \texttt{rate} & drift to \texttt{vigour}, $r=3$, $\sigma=0.35$ & per-petal speed, from 1; a fast petal tends to stay fast \\
 \texttt{length} & growth to \texttt{target\_length}, monotone & length factor, from 1 \\
 \texttt{width} & growth to $1.6\,$\texttt{target\_width}, monotone & width factor, from 1 \\
-\texttt{edge} & growth to $0.25\,$\texttt{edge\_growth}, monotone & extra margin length (flare, ruffles), from 0 \\
 \texttt{cupping} & growth to \texttt{cup} & cupping across the blade, from 0 \\
 \texttt{reflex} & growth to $0.6\,$\texttt{base\_fold} & outward fold at the base (rad), from 0 \\
 \texttt{asymmetry} & growth to $0.08\,$\texttt{twist} & left-right margin difference, from 0 \\
@@ -135,7 +135,6 @@ Channel & Rule & Meaning \\
 \texttt{curl\_keep} & derived, $0.8 - 0.65\,\delta^3$ & how much of its bud curl a petal keeps \\
 \texttt{memory} & growth to $0.6\,$\texttt{cup} $+$ \texttt{curl\_keep} & bud curl along the petal, from 1 \\
 \texttt{wrap} & growth to $0.5\,$\texttt{cup} $+$ \texttt{curl\_keep} & bud wrap round the axis, from 1 \\
-\texttt{ruffle} & growth to 0.6 & how much of the bud's crumpling stays, from 1 \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -144,7 +143,9 @@ and curl profiles come from the species' opening shape (angle 0.35 to 1.65 rad,
 curl kept 0.8 to 0.15, exponent 3), so outer petals open wide and flatten while
 the innermost stay upright and incurved over the centre, as in a peony. Bud
 channels supply the targets; the program's own defaults (length 1.5, width
-1.3, cup 0.5, fold 0.3, edge 1, twist 0) apply only when a bud lacks them.
+1.3, cup 0.5, fold 0.3, twist 0) apply only when a bud lacks them. The bud's
+\texttt{edge\_growth} latent is still handed over (and exported) but nothing in
+the opening reads it: margin growth comes from the bud's growth record instead.
 
 \paragraph{Timing.} The bud sets \texttt{onset} from 0 for the outermost layer
 up to \texttt{onset\_spread} (0.4 to 0.8) for the innermost. A window that
@@ -173,22 +174,39 @@ packed sheet:
   The row is blended between lying on its circle (\texttt{wrap}) and lying
   flat on its tangent, then dipped by $\tfrac12 k\,\text{arc}^2$ with a
   curvature $k$ set by \texttt{cupping}.
-\item \textbf{Crumples.} The bud's crumpling (the packed sheet's offset from
-  the laid one, in the petal's own frame of normal, across and along) is added
-  back scaled by \texttt{ruffle}. Which face is outward is decided once on the
-  laid sheet: deciding it again on a nearly horizontal, splayed petal would
-  flip its crumples to the other face.
+\item \textbf{Row centres.} Each row's centre keeps the sideways arc to the row
+  below it, $\Delta\theta\,\bar\rho_{\mathrm{laid}}/\bar\rho$, rather than
+  its angle round the axis. Near the bud's pole a petal's tip rows turn quickly
+  round the axis at a small radius; keeping those angles at an open petal's
+  radius threw tips sideways in kinks, the spikes and twists seen at petal
+  edges.
+\item \textbf{Packing.} The bud's packing (the packed sheet's offset from the
+  laid one, in the petal's own frame of normal, across and along) is added
+  back scaled by $1-\texttt{splay}$: it fades as the petal leaves the bud, so
+  the pose of an open petal is smooth. Which face is outward is decided once
+  on the laid sheet: deciding it again on a nearly horizontal, splayed petal
+  would flip the offsets to the other face.
 \end{enumerate}
 
-\paragraph{Rest lengths and thickness.} Springs take their length in the pose,
-times a margin factor
+\paragraph{Rest lengths: the tissue.} A petal's springs are its tissue. Each
+takes its length in the smooth pose times the \emph{excess} the petal grew
+there:
 \[
-  e = \bigl(1 + \text{edge}\,(2f_u-1)^2 f\bigr)\bigl(1 + \text{asym}\,(2f_u-1)\, f\bigr)
+  e_{\mathrm{along}} = \max\Bigl(1,\ \frac{g_{\mathrm{along}}}{\bar g_{\mathrm{along}}}\,m\Bigr)\bigl(1 + \text{asym}\,(2f_u-1)\, f\bigr),\qquad
+  e_{\mathrm{across}} = \max\Bigl(1,\ \frac{g_{\mathrm{across}}}{\bar g_{\mathrm{across}}}\,m\Bigr),
 \]
-on springs along the petal ($\sqrt{(1+e^2)/2}$ on diagonals), where $f_u$ runs
-across the petal, $f$ from base to tip, and asym is \texttt{asymmetry}. So the margins want to be longer than the midline and
-ruffle. Thickness thins with area, $t = t_0\,\max(A, 1)^{-0.6}$, where $A$ is
-the local product of length, width and margin factors.
+averaged over the spring's two ends ($\sqrt{(e_{\mathrm{along}}^2+e_{\mathrm{across}}^2)/2}$
+on diagonals), and never shorter than the pose with its packing offsets, so
+with no growth the packed bud comes back. Here $g$ is the node's accumulated
+growth over the bud stage (\cref{sec:packing}; the bud's growth automaton
+gives margins \texttt{edge\_boost} extra growth and slows crowded cells), $\bar g$
+its mean over the petal's interior (away from margins, tip and base), $m$ the
+grown margin factor below, $f_u$ runs across the petal, $f$ from base to tip,
+and asym is \texttt{asymmetry}. The pose already carries the petal's mean size,
+so tissue that grew faster than the interior, chiefly the margins, has no room
+in it and waves; tissue that grew less is pulled taut. Thickness thins with
+area, $t = t_0\,\max(A, 1)^{-0.6}$, where $A$ is the local product of length,
+width, outline and asymmetry factors.
 
 \paragraph{Grown outlines.} A species with an \texttt{outline} setting grows
 one flat blade per petal from a Fourier growth field (\texttt{core/src/blade.rs}:
@@ -196,14 +214,19 @@ the plant draws the field once, sharpened by a per-plant \texttt{point} and,
 from inner to outer layer, changed by \texttt{depth\_a1}; each petal grows with
 its own noise and logistic-map instability). The blade's width at each row
 height, relative to its widest row, becomes the petal channel
-\texttt{outline}, and the spread of its logistic-map multipliers, times
-\texttt{frill\_gain}, becomes \texttt{frill}. As the channel \texttt{shape}
+\texttt{outline}. Its margin growth at each row, on each side, becomes
+\texttt{margin}: the logistic-map multiplier of the margin sector there (1
+where the map is settled, as below $r=3$, and fading toward the base). As the
+channel \texttt{shape}
 grows on the petal's clock, each row's width factor moves from 1 toward
 $o_v\,\max_v b_v / b_v$ (clamped to $[0.25, 8]$), where $b_v$ is the bud
 row's half-width and $o_v$ the blade's, so the widest row keeps its width; and
-\texttt{frill}$\times$\texttt{shape} adds to \texttt{edge}. A rose petal cut
-to a point by tiling a pointed bud therefore opens broad and rounded, while a
-peony with a pointed, chaotic field opens pointed and frilled. Only the
+the margin factor $m$ moves from 1 toward \texttt{margin} on the edge column,
+fading over two columns into the blade. The row widths keep only the blade's
+smooth profile, so margin tissue that grew faster than its neighbours has no
+room in the plane and frills; there is no gain. A rose petal cut to a point by
+tiling a pointed bud therefore opens broad and rounded with smooth margins,
+while a peony with a pointed, chaotic field opens pointed and frilled. Only the
 opening reads these channels, so the bud and its digests are unchanged.
 
 With all channels at their neutral values the pose is the packed bud exactly
@@ -215,12 +238,20 @@ Each step relaxes the control points toward the pose by minimising
   E = E_{\mathrm{spring}} + E_{\mathrm{bend}} + E_{\mathrm{pose}} + E_{\mathrm{contact}} + E_{\mathrm{core}}:
 \]
 \begin{itemize}[leftmargin=*]
-\item springs along, across and diagonally in each cell, stiffness 40 (10 on
-  diagonals), at the pose's rest lengths;
+\item springs along, across and diagonally in each cell, stiffness
+  $40\,t_0/t_{\mathrm{cap}}$ ($10\,t_0/t_{\mathrm{cap}}$ on diagonals), at the
+  rest lengths above: a sheet's stretching stiffness goes as its thickness;
 \item bending on every three consecutive points along each direction,
-  $\tfrac12\cdot20\,(t_0/t_{\mathrm{cap}})^3\,\lVert\vect r\rVert^2$, with
+  $\tfrac12\cdot80\,(t_0/t_{\mathrm{cap}})^3 (h_{\mathrm{ref}}/h)^2\,\lVert\vect r\rVert^2$, with
   $\vect r$ the second difference of the displacement from the pose, so the
-  pose's own curvature costs nothing;
+  pose's own curvature costs nothing, $h$ the pose's spacing of the three
+  points and $h_{\mathrm{ref}}$ the packed bud's mean spacing. A sheet's
+  bending energy goes as $t^3\kappa^2$ and a second difference as $h^2\kappa$,
+  so closely spaced points (a narrow tip) need the $1/h^2$ to resist bending as
+  much. The constant 80 sets the shortest wave the $11\times19$ grid is asked
+  to draw: the bending to stretching ratio of real petal tissue would buckle
+  margins at a wavelength well under one grid cell, which a coarse grid can
+  only show as single-node spikes;
 \item a weak pose spring $\tfrac12\cdot2\,\lVert\x - \vect p\rVert^2$;
 \item contact between petals, $\tfrac12\cdot1500\,[d_{\min}-d]_+^2$, evaluated on
   $2\times2$ samples per grid cell (777 per petal) against the other petals'

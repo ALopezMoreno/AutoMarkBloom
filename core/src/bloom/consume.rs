@@ -16,20 +16,31 @@
 //!    that angle from straight up (pi/2 = horizontal): how far the flower
 //!    opens is a species setting, independent of the bud's own curl.
 //! 2. Each row keeps its arc length times `width` and moves to the new
-//!    distance from the axis. `wrap` blends the row between that arc (1) and
-//!    a flat line (0); `cupping` bends it toward the axis.
+//!    distance from the axis; its centre keeps the sideways arc to the row
+//!    below rather than its angle round the axis (near the bud's pole tip
+//!    rows turn quickly at a small radius, and the same angles at an open
+//!    petal's radius throw the tip sideways in kinks). `wrap` blends the row
+//!    between that arc (1) and a flat line (0); `cupping` bends it toward
+//!    the axis.
 //! 3. What packing added on top of the laid sheet (crumples, folds, swelling)
-//!    is carried in the petal's local frame and re-applied, scaled by `ruffle`.
+//!    is carried in the petal's local frame and re-applied, scaled by
+//!    1 - `splay`: it fades as the petal leaves the bud, so an open petal's
+//!    pose is smooth.
 //!
-//! Then `edge` and `asymmetry` lengthen the margins' rest lengths beyond the
-//! pose, so the margins must ruffle (the lily mechanism), and thickness drops
-//! as area grows (`thinning`). Missing channels take the neutral value in
-//! brackets: `length` [1], `width` [1], `memory` [1], `reflex` [0 rad],
-//! `wrap` [1], `cupping` [0 rad], `ruffle` [1], `edge` [0], `asymmetry` [0],
-//! `thinning` [0.6], `shape` [0], `frill` [0], `outline` [none]. With
-//! `outline` (one width per row, relative to the widest), each row's width
-//! moves from the bud's profile toward it as `shape` grows, and `frill` adds
-//! to `edge` likewise. Every other channel passes through untouched.
+//! Rest lengths are the tissue: each spring's smooth pose length times the
+//! excess the petal grew there in the bud (its growth over the bud stage
+//! relative to its interior; margins grow faster, see `growth`) and, with a
+//! grown outline, times the blade's own margin growth (`margin`). That
+//! tissue has no room in the smooth pose, so margins wave and crowded
+//! petals crumple; no channel sets how much. `asymmetry` makes one margin
+//! longer than the other, and thickness drops as area grows (`thinning`).
+//! Missing channels take the neutral value in brackets: `length` [1],
+//! `width` [1], `memory` [1], `reflex` [0 rad], `wrap` [1], `cupping`
+//! [0 rad], `splay` [0], `asymmetry` [0], `thinning` [0.6], `shape` [0],
+//! `outline` [none], `margin` [none]. With `outline` (one width per row,
+//! relative to the widest), each row's width moves from the bud's profile
+//! toward it as `shape` grows, and the margin factor moves toward `margin`
+//! likewise. Every other channel passes through untouched.
 
 use super::channels::Channels;
 use crate::math;
@@ -68,6 +79,10 @@ pub struct Petal {
     theta_c: Vec<f64>,
     /// Packed minus laid, per node, in the laid local frame (normal, across, along).
     crumple: Vec<[f64; 3]>,
+    /// Tissue the petal grew in the bud beyond its pose, per node (along,
+    /// across): its growth over the bud stage relative to the mean growth
+    /// of its interior, at least 1 (see `excess_of`).
+    excess: Vec<[f64; 2]>,
     /// Normal orientation of the laid sheet (see `sign_of`). The pose keeps
     /// the grid's handedness, so the same sign holds for every pose; working
     /// it out again per pose flips it when a petal lies near horizontal and
@@ -140,11 +155,36 @@ fn hinge(fv: f64) -> f64 {
     math::exp(-x * x)
 }
 
+/// Excess tissue per node from the bud's growth record: growth along and
+/// across the petal over the bud stage, relative to the mean over the
+/// petal's interior (away from the margins, tip and base), floored at 1.
+/// The pose already carries the petal's mean size; tissue that grew more
+/// than that (margins, which grow faster, and fast patches) cannot lie in
+/// the pose and must wave or crumple, and tissue that grew less is pulled
+/// taut to it.
+fn excess_of(growth: &[[f64; 2]], nu: usize, nv: usize) -> Vec<[f64; 2]> {
+    if growth.len() != nu * nv {
+        return vec![[1.0; 2]; nu * nv];
+    }
+    let mut mean = [0.0; 2];
+    let mut n = 0.0;
+    for v in 1..nv.saturating_sub(2) {
+        for u in 2..nu.saturating_sub(2) {
+            for c in 0..2 {
+                mean[c] += growth[v * nu + u][c];
+            }
+            n += 1.0;
+        }
+    }
+    let mean = [mean[0] / f64::max(n, 1.0), mean[1] / f64::max(n, 1.0)];
+    growth.iter().map(|g| [(g[0] / mean[0]).max(1.0), (g[1] / mean[1]).max(1.0)]).collect()
+}
+
 impl Petal {
     /// Rest data from a packed petal `x` and the same petal as first laid on
     /// its shell, `laid` (both v-major: index v * nu + u, v = 0 at the base;
     /// every laid row sits at one height).
-    pub fn from_bud(x: &[[f64; 3]], laid: &[[f64; 3]], thick: &[f64], nu: usize, nv: usize) -> Petal {
+    pub fn from_bud(x: &[[f64; 3]], laid: &[[f64; 3]], thick: &[f64], growth: &[[f64; 2]], nu: usize, nv: usize) -> Petal {
         let id = |u: usize, v: usize| v * nu + u;
         let mut springs = Vec::new();
         for v in 0..nv {
@@ -175,7 +215,8 @@ impl Petal {
                 [dot(d, fr[i][0]), dot(d, fr[i][1]), dot(d, fr[i][2])]
             })
             .collect();
-        Petal { nu, nv, springs, thick0: thick.to_vec(), rho, z, dtheta, theta_c, crumple, sign }
+        let excess = excess_of(growth, nu, nv);
+        Petal { nu, nv, springs, thick0: thick.to_vec(), rho, z, dtheta, theta_c, crumple, excess, sign }
     }
 
     pub fn coords(&self, i: usize) -> (f64, f64) {
@@ -187,8 +228,8 @@ impl Petal {
     pub fn targets(&self, ch: &Channels, p: usize) -> Targets {
         let g = |n: &str, d: f64| ch.scalar(n, p, d);
         let (l, w, mem, refl) = (g("length", 1.0), g("width", 1.0), g("memory", 1.0), g("reflex", 0.0));
-        let (wrap, cup, ruf) = (g("wrap", 1.0), g("cupping", 0.0), g("ruffle", 1.0));
-        let (edge, asym, beta) = (g("edge", 0.0), g("asymmetry", 0.0), g("thinning", 0.6));
+        let (wrap, cup) = (g("wrap", 1.0), g("cupping", 0.0));
+        let (asym, beta) = (g("asymmetry", 0.0), g("thinning", 0.6));
         let splay = g("splay", 0.0);
         let (nu, nv) = (self.nu, self.nv);
         let fv = |v: usize| v as f64 / (nv - 1) as f64;
@@ -206,7 +247,22 @@ impl Petal {
             }
             None => vec![1.0; nv],
         };
-        let edge = edge + g("frill", 0.0) * g("shape", 0.0);
+        // Grown margin: the blade's margin growth at each row and side,
+        // reached as `shape` grows, fading over two columns into the blade.
+        let margin = ch.get("margin", p).filter(|m| m.len() == 2 * nv);
+        let shape = g("shape", 0.0);
+        let excess: Vec<[f64; 2]> = (0..nu * nv)
+            .map(|i| {
+                let (u, v) = (i % nu, i / nu);
+                let m = margin.map_or(1.0, |m| {
+                    let side = if 2 * u < nu - 1 { 0 } else { nv };
+                    let w = (1.0 - u.min(nu - 1 - u) as f64 / 2.0).max(0.0);
+                    1.0 + shape * (m[side + v] - 1.0) * w
+                });
+                let e = self.excess[i];
+                [(e[0] * m).max(1.0), (e[1] * m).max(1.0)]
+            })
+            .collect();
         let wid_at = |f: f64| 1.0 + (w - 1.0) * ramp(f, 0.25);
         let row_of = |f: f64| math::round(f * (nv - 1) as f64) as usize;
 
@@ -249,9 +305,18 @@ impl Petal {
         }
 
         // 2. Rows: arc length times width, at the new distance; wrap and cup.
+        // Row centres keep the sideways arc between neighbouring rows, not
+        // the angle: near the bud's pole a petal's tip rows turn quickly
+        // round the axis at a small radius, and the same angles at an open
+        // petal's radius would throw its tip sideways in kinks.
+        let mut theta = vec![self.theta_c[0]; nv];
+        for v in 1..nv {
+            let (r0, r1) = (0.5 * (self.rho[v - 1] + self.rho[v]), 0.5 * (rho[v - 1] + rho[v]).max(1e-6));
+            theta[v] = theta[v - 1] + wrap_pi(self.theta_c[v] - self.theta_c[v - 1]) * r0 / r1;
+        }
         let mut pose = Vec::with_capacity(nu * nv);
         for v in 0..nv {
-            let (tc, r) = (self.theta_c[v], rho[v].max(1e-6));
+            let (tc, r) = (theta[v], rho[v].max(1e-6));
             let half0 = half0_at(v);
             // A row widens until it spans a half turn round the axis (or
             // keeps its bud width if already wider): a petal that wraps far
@@ -276,41 +341,51 @@ impl Petal {
             }
         }
 
-        // 3. Crumples in the new local frame.
+        // 3. The bud's packing (crumples, folds, swelling) in the new local
+        // frame, fading as the petal leaves the bud (`splay`): the pose of
+        // an open petal is smooth, and its crumples come back only from the
+        // tissue it grew.
+        let smooth = pose.clone();
         let fr = frames(&pose, nu, nv, self.sign);
+        let held = 1.0 - splay.clamp(0.0, 1.0);
         for (i, q) in pose.iter_mut().enumerate() {
             let d = self.crumple[i];
             for c in 0..3 {
-                q[c] += ruf * (d[0] * fr[i][0][c] + d[1] * fr[i][1][c] + d[2] * fr[i][2][c]);
+                q[c] += held * (d[0] * fr[i][0][c] + d[1] * fr[i][1][c] + d[2] * fr[i][2][c]);
             }
         }
 
-        // Margins grow beyond the pose along the petal.
-        let along = |fu: f64, f: f64| {
-            let m = (2.0 * fu - 1.0) * (2.0 * fu - 1.0);
-            (1.0 + edge * m * f) * (1.0 + asym * (2.0 * fu - 1.0) * f)
-        };
+        // Rest lengths: the tissue. Each spring is its smooth pose length
+        // times the excess the petal grew there in the bud (`excess`),
+        // lopsided by `asymmetry`, and never shorter than the pose with
+        // its crumples (so the packed bud comes back with no growth).
+        let lop = |fu: f64, f: f64| 1.0 + asym * (2.0 * fu - 1.0) * f;
         let rest = self
             .springs
             .iter()
             .map(|&(a, b, dir)| {
-                let d = sub(pose[a], pose[b]);
-                let len = math::sqrt(dot(d, d));
+                let len = |x: &[[f64; 3]]| {
+                    let d = sub(x[a], x[b]);
+                    math::sqrt(dot(d, d))
+                };
                 let (ua, va) = self.coords(a);
                 let (ub, vb) = self.coords(b);
-                let e = along(0.5 * (ua + ub), 0.5 * (va + vb));
-                len * match dir {
-                    Dir::Along => e,
-                    Dir::Across => 1.0,
-                    Dir::Diagonal => math::sqrt(0.5 * (1.0 + e * e)),
-                }
+                let (ea, eb) = (excess[a], excess[b]);
+                let al = 0.5 * (ea[0] + eb[0]) * lop(0.5 * (ua + ub), 0.5 * (va + vb));
+                let ac = 0.5 * (ea[1] + eb[1]);
+                let e = match dir {
+                    Dir::Along => al,
+                    Dir::Across => ac,
+                    Dir::Diagonal => math::sqrt(0.5 * (al * al + ac * ac)),
+                };
+                (len(&smooth) * e).max(len(&pose))
             })
             .collect();
 
         let thick = (0..nu * nv)
             .map(|i| {
                 let (fu, f) = self.coords(i);
-                let area = len_at(f) * wid_at(f) * row_shape[row_of(f)] * along(fu, f);
+                let area = len_at(f) * wid_at(f) * row_shape[row_of(f)] * lop(fu, f);
                 self.thick0[i] * math::pow(area.max(1.0), -beta)
             })
             .collect();
