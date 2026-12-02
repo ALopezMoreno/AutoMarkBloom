@@ -26,7 +26,10 @@
 //! as area grows (`thinning`). Missing channels take the neutral value in
 //! brackets: `length` [1], `width` [1], `memory` [1], `reflex` [0 rad],
 //! `wrap` [1], `cupping` [0 rad], `ruffle` [1], `edge` [0], `asymmetry` [0],
-//! `thinning` [0.6]. Every other channel passes through untouched.
+//! `thinning` [0.6], `shape` [0], `frill` [0], `outline` [none]. With
+//! `outline` (one width per row, relative to the widest), each row's width
+//! moves from the bud's profile toward it as `shape` grows, and `frill` adds
+//! to `edge` likewise. Every other channel passes through untouched.
 
 use super::channels::Channels;
 use crate::math;
@@ -190,7 +193,22 @@ impl Petal {
         let (nu, nv) = (self.nu, self.nv);
         let fv = |v: usize| v as f64 / (nv - 1) as f64;
         let len_at = |f: f64| 1.0 + (l - 1.0) * ramp(f, 0.15);
+        // Grown outline: each row's width relative to the widest moves from
+        // the bud's toward the blade's as `shape` grows; the widest row of
+        // each keeps its width.
+        let half0_at = |v: usize| (0..nu).map(|u| (self.dtheta[v * nu + u] * self.rho[v]).abs()).fold(0.0, f64::max).max(1e-9);
+        let row_shape: Vec<f64> = match ch.get("outline", p).filter(|o| o.len() == nv) {
+            Some(o) => {
+                let shape = g("shape", 0.0);
+                let bud: Vec<f64> = (0..nv).map(half0_at).collect();
+                let bmax = bud.iter().cloned().fold(1e-9, f64::max);
+                (0..nv).map(|v| 1.0 + shape * ((o[v] * bmax / bud[v]).clamp(0.25, 8.0) - 1.0)).collect()
+            }
+            None => vec![1.0; nv],
+        };
+        let edge = edge + g("frill", 0.0) * g("shape", 0.0);
         let wid_at = |f: f64| 1.0 + (w - 1.0) * ramp(f, 0.25);
+        let row_of = |f: f64| math::round(f * (nv - 1) as f64) as usize;
 
         // 1. Centre curve in the meridian plane.
         let seg: Vec<f64> = (0..nv - 1)
@@ -234,12 +252,12 @@ impl Petal {
         let mut pose = Vec::with_capacity(nu * nv);
         for v in 0..nv {
             let (tc, r) = (self.theta_c[v], rho[v].max(1e-6));
-            let half0 = (0..nu).map(|u| (self.dtheta[v * nu + u] * self.rho[v]).abs()).fold(0.0, f64::max).max(1e-9);
+            let half0 = half0_at(v);
             // A row widens until it spans a half turn round the axis (or
             // keeps its bud width if already wider): a petal that wraps far
             // round a small core would otherwise spiral through its
             // neighbours as it widens.
-            let wv = wid_at(fv(v)).min((MAX_HALF_WRAP * r / half0).max(1.0));
+            let wv = (wid_at(fv(v)) * row_shape[v]).min((MAX_HALF_WRAP * r / half0).max(1.0));
             let half = half0 * wv;
             let (ct, st) = (math::cos(tc), math::sin(tc));
             // Cupping: total turning `cup` across the row, toward the axis.
@@ -292,7 +310,7 @@ impl Petal {
         let thick = (0..nu * nv)
             .map(|i| {
                 let (fu, f) = self.coords(i);
-                let area = len_at(f) * wid_at(f) * along(fu, f);
+                let area = len_at(f) * wid_at(f) * row_shape[row_of(f)] * along(fu, f);
                 self.thick0[i] * math::pow(area.max(1.0), -beta)
             })
             .collect();

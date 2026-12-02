@@ -15,6 +15,8 @@ pub const STREAM_PACK: u64 = 2;
 pub const STREAM_GROWTH: u64 = 3;
 pub const STREAM_FLOWER: u64 = 4;
 pub const STREAM_CHANNELS: u64 = 5;
+/// Petal outlines: the plant's growth field, and per flower the petals' blades.
+pub const STREAM_OUTLINE: u64 = 6;
 const STREAM_FLOWER_BASE: u64 = 1_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

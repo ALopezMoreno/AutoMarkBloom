@@ -110,9 +110,21 @@ fn json_matches_shared_format() {
 
 #[test]
 fn species_round_trips_through_json() {
-    let s = Species::peony();
+    // `opening` and `outline` are opening-stage settings kept out of the
+    // bud's JSON (so bud output is unchanged); a species file states them
+    // explicitly, and one without `outline` keeps the bud's own outlines.
+    let mut s = Species::peony();
     let text = serde_json::to_string(&s).unwrap();
-    assert_eq!(Species::from_json(&text).unwrap(), s);
+    let back = Species::from_json(&text).unwrap();
+    s.outline = None;
+    assert_eq!(back, s);
+    let full = Species::rose();
+    let mut v = serde_json::to_value(&full).unwrap();
+    v["opening"] = serde_json::to_value(&full.opening).unwrap();
+    v["outline"] = serde_json::to_value(&full.outline).unwrap();
+    let back = Species::from_json(&v.to_string()).unwrap();
+    assert_eq!(back.opening, full.opening);
+    assert_eq!(back.outline.map(|o| (o.blade.name, o.depth_a1)), Some(("rose".to_string(), -0.3)));
 }
 
 #[test]
