@@ -15,6 +15,7 @@ Markov chain opens the flower.
 | `tools/` | Python helpers for inspecting core output |
 | `prototype-python/` | The original 2D Python prototype, kept for reference |
 | `docs/` | LaTeX documentation of how each model stage works (`make -C docs`) |
+| `REFERENCES.md`, `references.bib` | Every paper, dataset and reference flower the project uses, with licences |
 
 ## Building
 
@@ -38,3 +39,10 @@ Rules the core follows to keep this true:
 - All randomness comes from `core/src/rng.rs` (PCG32 seeded through SplitMix64), never a library or OS RNG.
 - Transcendental maths (`exp`, `ln`, `sin`, `cos`, `pow`, `atan2`, ...) goes through the `libm` crate, since platform maths libraries differ in the last bit. `sqrt` and basic arithmetic are exact everywhere.
 - No hash-map iteration order or multithreaded float sums in anything that reaches the output. Threads (`core/src/par.rs`) only find things in fixed chunks; sums run afterwards, in one thread and a fixed order.
+
+## References
+
+Every source the project uses, from papers to datasets, scans and time-lapses,
+is listed in [`REFERENCES.md`](REFERENCES.md), with BibTeX in
+[`references.bib`](references.bib). When a change starts using a new source,
+add it to both files in the same change, with its licence if it is data.
