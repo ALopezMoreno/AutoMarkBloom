@@ -53,12 +53,7 @@ pub fn default_program(species: &Species) -> Vec<ChannelSpec> {
         // Growth state, consumed by the geometry. Gains turn the bud's
         // 0..1 latents into the consumer's units (fractions and radians);
         // widths gain more than lengths so open petals stay broad and overlap.
-        petal(
-            "length",
-            Rule::Growth { target: Param::Channel("target_length".into()), gain: "length_gain".into(), bias: 0.0.into(), rate: "rate".into(), onset: "onset".into(), duration: OPEN_DURATION.into(), monotone: true },
-            1.0,
-        )
-        .exported(),
+        petal("length", growth("target_length", 1.0, 0.0, true), 1.0).exported(),
         petal("width", growth("target_width", 1.6, 0.0, true), 1.0).exported(),
         petal("edge", growth("edge_growth", 0.25, 0.0, true), 0.0),
         petal("cupping", growth("cup", 1.0, 0.0, false), 0.0),
@@ -67,11 +62,6 @@ pub fn default_program(species: &Species) -> Vec<ChannelSpec> {
         // How far each petal opens: its chord turns toward the species'
         // angle for its layer (`layer_depth`: 0 innermost, 1 outermost).
         petal("layer_depth", Rule::Fixed, 1.0),
-        // The species' per-layer lengthening, scaling the bud's own length
-        // target (read by `length` above). Linear in depth: with the shape
-        // profile, the middle layers lengthen as much as the innermost and
-        // the dome swallows the guard petals' outline.
-        petal("length_gain", by_layer(shape.length, 1.0), shape.length[0]),
         petal("splay_angle", by_layer(shape.angle, shape.profile), shape.angle[0]),
         petal(
             "splay",

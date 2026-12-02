@@ -107,7 +107,7 @@ fn with_field(base: &Species, field: &str, value: serde_json::Value) -> Species 
 
 /// The knobs of a species for a one-at-a-time screen. Each range is pinned
 /// at its low end, then at its high end (a zero-width range is moved 10%
-/// either side). Opening angles, curls, lengthening and the layer profile are moved too.
+/// either side). Opening angles, curls and the layer profile are moved too.
 pub fn knobs(base: &Species) -> Vec<Knob> {
     let v = serde_json::to_value(base).expect("species serializes");
     let mut out = Vec::new();
@@ -130,13 +130,10 @@ pub fn knobs(base: &Species) -> Vec<Knob> {
         out.push(Knob { name: name.into(), low: l, high: h });
     };
     let (a0, a1, c0, c1, pr) = (o.angle[0], o.angle[1], o.curl[0], o.curl[1], o.profile);
-    let (l0, l1) = (o.length[0], o.length[1]);
     push("opening.angle_inner", &|s, k| s.opening.angle[0] = a0 * k);
     push("opening.angle_outer", &|s, k| s.opening.angle[1] = a1 * k);
     push("opening.curl_inner", &|s, k| s.opening.curl[0] = (c0 * k).min(1.0));
     push("opening.curl_outer", &|s, k| s.opening.curl[1] = c1 * k);
     push("opening.profile", &|s, k| s.opening.profile = pr * k);
-    push("opening.length_inner", &|s, k| s.opening.length[0] = l0 * k);
-    push("opening.length_outer", &|s, k| s.opening.length[1] = l1 * k);
     out
 }

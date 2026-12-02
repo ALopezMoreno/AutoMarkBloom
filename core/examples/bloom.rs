@@ -10,15 +10,12 @@ fn main() {
     let out = a.get(3).cloned().unwrap_or_else(|| format!("flower_{seed}_{flower}.json"));
     let t = Instant::now();
     let mut species = Species::peony();
-    // OPENING=a_in,a_out,c_in,c_out,profile[,len_in,len_out] overrides the opening shape.
+    // OPENING=a_in,a_out,c_in,c_out,profile overrides the opening shape.
     if let Ok(o) = std::env::var("OPENING") {
         let v: Vec<f64> = o.split(',').map(|x| x.parse().unwrap()).collect();
         species.opening.angle = [v[0], v[1]];
         species.opening.curl = [v[2], v[3]];
         species.opening.profile = v[4];
-        if v.len() == 7 {
-            species.opening.length = [v[5], v[6]];
-        }
     }
     let bud = grow_bud(PlantSeed(seed), flower, &species, &PackSettings { record_frames: true, ..PackSettings::default() });
     eprintln!("bud: {} petals, {:.1}s", bud.sheets.len(), t.elapsed().as_secs_f64());
