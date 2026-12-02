@@ -236,6 +236,17 @@ pub fn grow(p: &BladeParams, rng: &mut Pcg32) -> Blade {
     let mut sweeps = 0;
     let mut clipped = false;
     let lo = (BY as usize).max(3);
+    // Bounding box of the tissue. Only cells touching tissue can join, and
+    // the scan order within it is unchanged, so scanning just the box (plus
+    // one cell) gives the same blade as scanning the whole lattice.
+    let (mut x0, mut x1, mut y0, mut y1) = (W, 0, H, 0);
+    for y in 0..H {
+        for x in 0..W {
+            if mask[y * W + x] {
+                (x0, x1, y0, y1) = (x0.min(x), x1.max(x), y0.min(y), y1.max(y));
+            }
+        }
+    }
     while cells < p.area && !clipped && sweeps < 20_000 {
         sweeps += 1;
         let fresh = sector_noise(p.noise_corr, rng);
@@ -245,8 +256,10 @@ pub fn grow(p: &BladeParams, rng: &mut Pcg32) -> Blade {
         let s2 = p.noise_sigma * p.noise_sigma;
         let m: Vec<f64> = z.iter().map(|v| math::exp(p.noise_sigma * v - 0.5 * s2)).collect();
         let old = mask.clone();
-        for y in lo..H - 3 {
-            for x in 3..W - 3 {
+        let (ylo, yhi) = (lo.max(y0.saturating_sub(1)), (H - 3).min(y1 + 2));
+        let (xlo, xhi) = (3usize.max(x0.saturating_sub(1)), (W - 3).min(x1 + 2));
+        for y in ylo..yhi {
+            for x in xlo..xhi {
                 let i = y * W + x;
                 if old[i] {
                     continue;
@@ -278,6 +291,7 @@ pub fn grow(p: &BladeParams, rng: &mut Pcg32) -> Blade {
                 if rng.f64() < prob.min(1.0) {
                     mask[i] = true;
                     cells += 1;
+                    (x0, x1, y0, y1) = (x0.min(x), x1.max(x), y0.min(y), y1.max(y));
                     if x <= 4 || x >= W - 5 || y >= H - 5 {
                         clipped = true;
                     }
@@ -434,7 +448,7 @@ pub fn add_harmonics(a: &[[f64; 2]], b: &[[f64; 2]], nh: usize) -> Vec<[f64; 2]>
 /// A species' petal blade: mean parameters plus how much the harmonics vary
 /// from plant to plant (heritable), on top of the growth noise every petal
 /// gets.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BladeSpecies {
     pub name: String,
     pub params: BladeParams,
