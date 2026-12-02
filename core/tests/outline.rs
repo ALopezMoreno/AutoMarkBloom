@@ -12,23 +12,29 @@ fn rose_outline_is_obovate_and_smooth() {
     let o = rose_outline();
     let plant = plant_params(&o, &mut Pcg32::new(1, 1));
     let depth = [0.0, 0.5, 1.0];
-    for (profile, frill) in petal_outlines(&plant, &o, 7, &depth, 19) {
+    for g in petal_outlines(&plant, &o, 7, &depth, 19) {
+        let profile = g.outline;
         let widest = profile.iter().cloned().enumerate().fold((0, 0.0), |a, (i, w)| if w > a.1 { (i, w) } else { a }).0;
         assert!(widest >= 8, "widest row {widest}: {profile:?}");
         assert!(profile[17] > 0.5, "tip too narrow: {profile:?}");
-        assert_eq!(frill, 0.0, "rose margins have no instability");
+        assert!(g.margin.iter().all(|&m| m == 1.0), "rose margins have no instability: {:?}", g.margin);
     }
 }
 
 #[test]
-fn peony_margins_are_more_frilled_than_rose() {
-    let mean_frill = |o: &automark_core::outline::PetalOutline| {
-        let plant = plant_params(o, &mut Pcg32::new(3, 1));
-        let v = petal_outlines(&plant, o, 11, &[0.0, 0.3, 0.6, 1.0], 19);
-        v.iter().map(|x| x.1).sum::<f64>() / v.len() as f64
+fn peony_margins_grow_unevenly_toward_the_tip() {
+    // The peony's chaotic logistic map makes its upper margin grow faster in
+    // places (frill) and the instability fades toward the base.
+    let o = peony_outline();
+    let plant = plant_params(&o, &mut Pcg32::new(3, 1));
+    let v = petal_outlines(&plant, &o, 11, &[0.0, 0.3, 0.6, 1.0], 19);
+    let spread = |rows: std::ops::Range<usize>| {
+        let m: Vec<f64> = v.iter().flat_map(|g| rows.clone().flat_map(move |r| [g.margin[r], g.margin[19 + r]])).collect();
+        let mean = m.iter().sum::<f64>() / m.len() as f64;
+        (m.iter().map(|x| (x - mean) * (x - mean)).sum::<f64>() / m.len() as f64).sqrt()
     };
-    let (r, p) = (mean_frill(&rose_outline()), mean_frill(&peony_outline()));
-    assert!(p > 0.05 && r == 0.0, "peony {p} vs rose {r}");
+    let (upper, base) = (spread(10..19), spread(0..3));
+    assert!(upper > 0.1 && upper > 2.0 * base, "upper {upper} base {base}");
 }
 
 #[test]
@@ -41,7 +47,7 @@ fn outlines_do_not_depend_on_threads() {
         let mut p = plant.clone();
         p.harmonics[0][0] += o.depth_a1 * depth[i];
         let one = measure(&blade::grow(&p, &mut Pcg32::new(derive(99, i as u64), i as u64)), 19);
-        assert_eq!(got.0, one, "petal {i}");
+        assert_eq!(got.outline, one, "petal {i}");
     }
 }
 
@@ -54,5 +60,5 @@ fn bud_hands_outlines_to_the_opening_only_when_the_species_has_them() {
     assert_eq!(o.values.len(), bud.sheets.len());
     s.outline = None;
     let bud = grow_bud(PlantSeed(2), 0, &s, &PackSettings::quick());
-    assert!(!bud_inputs(&bud).iter().any(|i| i.name == "outline" || i.name == "frill"));
+    assert!(!bud_inputs(&bud).iter().any(|i| i.name == "outline" || i.name == "margin"));
 }

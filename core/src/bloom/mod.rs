@@ -109,8 +109,8 @@ pub fn bud_inputs(bud: &Bud) -> Vec<Input> {
         let rows = bud.sheets.first().map_or(2, |s| s.grid().1);
         let grown = crate::outline::petal_outlines(&plant, o, seed, &d, rows);
         let input = |name: &str, dims: usize, values: Vec<Vec<f64>>| Input { name: name.into(), scope: Scope::Petal, dims, values, labels: None };
-        inputs.push(input("outline", rows, grown.iter().map(|g| g.0.clone()).collect()));
-        inputs.push(input("frill", 1, grown.iter().map(|g| vec![o.frill_gain * g.1]).collect()));
+        inputs.push(input("outline", rows, grown.iter().map(|g| g.outline.clone()).collect()));
+        inputs.push(input("margin", 2 * rows, grown.iter().map(|g| g.margin.clone()).collect()));
     }
     if !inputs.iter().any(|i| i.name == depth.name) {
         inputs.push(depth);
@@ -122,11 +122,13 @@ pub fn bud_inputs(bud: &Bud) -> Vec<Input> {
 pub fn bud_grids(bud: &Bud) -> Vec<relax::Grid> {
     bud.sheets
         .iter()
-        .map(|sh| {
+        .enumerate()
+        .map(|(i, sh)| {
             let laid = Sheet::from_patch(&bud.layout.petals[sh.petal], &bud.shells, &bud.traits).expect("packed petals came from patches");
             {
                 let (nu, nv) = sh.grid();
-                relax::Grid { pos: sh.pos.clone(), laid: laid.pos, thick: sh.thick.clone(), nu, nv }
+                let growth = bud.growth.get(i).map_or(vec![], |g| g.along.iter().zip(&g.across).map(|(&a, &c)| [a, c]).collect());
+                relax::Grid { pos: sh.pos.clone(), laid: laid.pos, thick: sh.thick.clone(), growth, nu, nv }
             }
         })
         .collect()

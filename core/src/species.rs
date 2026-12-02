@@ -159,7 +159,6 @@ pub fn rose_outline() -> PetalOutline {
         blade: BladeSpecies { name: "rose".into(), params: BladeParams { harmonics, ..BladeParams::default() }, jitter_rel: 0.08, jitter_abs: 0.01 },
         point: [0.0, 0.0],
         depth_a1: -0.3,
-        frill_gain: 0.0,
     }
 }
 
@@ -178,7 +177,6 @@ pub fn peony_outline() -> PetalOutline {
         blade: BladeSpecies { name: "peony".into(), params, jitter_rel: 0.08, jitter_abs: 0.01 },
         point: [0.0, 0.9],
         depth_a1: 0.0,
-        frill_gain: 2.0,
     }
 }
 

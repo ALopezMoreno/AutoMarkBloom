@@ -437,4 +437,10 @@ const loaded = flower as FlowerMesh | null;
 if (q.get("t") && loaded) setTime(Number(q.get("t")) * (loaded.frameCount - 1));
 
 // Hooks for headless checks.
-(window as any).automark = { setTime, exportStatic: () => flower && exportStatic(flower, time), exportAnimated: () => flower && exportAnimated(flower), get flower() { return flower; } };
+/** Turn the camera round the framed flower to direction (x, y, z), +y up; for scripted screenshots. */
+function view(x: number, y: number, z: number, zoom = 1) {
+  const dist = camera.position.distanceTo(controls.target) * zoom;
+  camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(x, y, z).normalize(), dist);
+  controls.update();
+}
+(window as any).automark = { setTime, view, exportStatic: () => flower && exportStatic(flower, time), exportAnimated: () => flower && exportAnimated(flower), get flower() { return flower; } };
