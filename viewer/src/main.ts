@@ -12,6 +12,8 @@ import { layerCss } from "./palette";
 import { PlantParts } from "./plant";
 import { shapeFactor } from "./shape";
 import { categoryCss, rampCss } from "./channels";
+import { sepalPose, shellGeometry } from "./stage";
+import { gridOn, setGrid } from "./grid";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -56,19 +58,6 @@ const group = new THREE.Group();
 scene.add(group);
 let time = 0;
 let playing = false;
-
-/** A shell of scaled radius `a` in three.js coordinates (y up). */
-function shellGeometry(doc: FlowerDoc, a: number, w: number, h: number): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(1, w, h);
-  const pos = geo.getAttribute("position") as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const r = a * shapeFactor(doc.shells, y);
-    pos.setXYZ(i, r * x, r * y * doc.shells.aspect, r * z);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
 
 function show(doc: FlowerDoc, label: string) {
   group.clear();
@@ -187,15 +176,8 @@ function updateEnvelope() {
   if (!flower || !env) return;
   const r = flower.envelope(time);
   env.scale.set(r, r, r);
-  // Sepals peel back over the first part of the opening.
-  const t = flower.doc.frames[Math.round(time)]?.t ?? 0;
-  const open = Math.min(1, Math.max(0, t / 0.4));
-  // Sepals wrap whatever the petals reach, which can be a little past the nominal envelope;
-  // they stay at the closed bud's size once the flower starts opening.
-  const firstOpen = flower.doc.frames.findIndex((f) => f.t > 0);
-  const closedAt = firstOpen > 0 ? Math.min(time, firstOpen - 1) : time;
-  const wrap = Math.max(r, flower.outerRadius(closedAt) * 0.99);
-  plant?.update(wrap, open * open * (3 - 2 * open), flower.explode);
+  const { wrap, open } = sepalPose(flower, time);
+  plant?.update(wrap, open, flower.explode);
 }
 
 /** Legend under the colour menu: ramp with its range, or category swatches. */
@@ -418,6 +400,7 @@ resize();
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
+  if (gridOn()) return;
   if (playing && flower) {
     setTime(time + dt * Number($<HTMLSelectElement>("speed").value));
     if (time >= flower.frameCount - 1) {
@@ -429,8 +412,16 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
+$("tabOne").addEventListener("click", () => setGrid(false));
+$("tabGrid").addEventListener("click", () => {
+  playing = false;
+  $("play").textContent = "Play";
+  setGrid(true);
+});
+
 // ?src=flower.json loads a core export; ?seed=N&t=0..1 for the stub.
 const q = new URLSearchParams(location.search);
+if (q.get("view") === "grid") setGrid(true);
 const src = q.get("src");
 if (src) {
   const opt = [...$<HTMLSelectElement>("source").options].find((o) => o.value === src);

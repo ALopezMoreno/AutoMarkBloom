@@ -70,6 +70,21 @@
     .note { display: none; }
   }
   button:disabled, input:disabled { opacity: .45; cursor: default; }
+  .tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; }
+  .tabs button { flex: 1; border: 0; padding: 5px 6px; color: var(--muted); }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: white; }
+  #single, #gridCtl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #single[hidden], #gridCtl[hidden], #grid[hidden] { display: none; }
+  #grid { position: fixed; inset: 0 0 0 324px; }
+  #grid canvas { display: block; }
+  .glabel { position: absolute; font-size: 12px; color: var(--muted); background: var(--panel); border-radius: 6px; padding: 2px 6px; pointer-events: none; }
+  body.grid #app { visibility: hidden; }
+  @media (max-width: 700px) {
+    #single, #gridCtl { gap: 6px; }
+    #grid { position: relative; inset: auto; flex: 1; min-height: 0; }
+    body.grid #app { display: none; }
+    #gridCtl .note { display: none; }
+  }
   #drop { position: fixed; inset: 0; display: none; place-items: center; background: rgba(178,69,108,.18); font-size: 18px; pointer-events: none; }
   body.dragging #drop { display: grid; }
 </style>
@@ -85,7 +100,16 @@
 </div>
 <div id="panel">
   <h1>AutoMarkBloom</h1>
-  <div class="row"><label for="source">Flower</label><select id="source"><option value="core" hidden>Rust core (any seed)</option><option value="stub">Stub (any seed)</option><option value="samples/flower_11_0.amb.txt">Core, seed 11, bud to open</option><option value="samples/rose_2_0.amb.txt">Core rose, seed 2, bud to open</option><option value="samples/bud_11.json">Core bud, seed 11</option><option value="samples/bud_2027.json">Core bud, seed 2027</option></select></div>
+  <div class="tabs" role="tablist"><button id="tabOne" role="tab" aria-selected="true">One flower</button><button id="tabGrid" role="tab" aria-selected="false">Four flowers</button></div>
+  <div id="gridCtl" hidden>
+    <div class="row"><label>Opening, all four together</label><span id="gridFrame" class="val"></span></div>
+    <input id="gridTime" type="range" min="0" max="1" step="0.001" value="0" />
+    <div class="row"><button id="gridPlay" class="primary">Play</button><button id="gridBud" title="Jump to the closed bud, just before opening">Closed bud</button></div>
+    <div class="row"><label for="gridSpeed">Speed</label><select id="gridSpeed"><option value="1">1 step/s</option><option value="2" selected>2 steps/s</option><option value="4">4 steps/s</option><option value="12">12 steps/s</option></select></div>
+    <div class="note">Seeds 11, 2027, 42 and 7, each from first bud stage to open. Drag any flower to turn all four.</div>
+  </div>
+  <div id="single">
+  <div class="row"><label for="source">Flower</label><select id="source"><option value="core" hidden>Rust core (any seed)</option><option value="stub">Stub (any seed)</option><option value="samples/flower_11_0.amb.txt">Core, seed 11, bud to open</option><option value="samples/flower_2027_0.amb.txt">Core, seed 2027, bud to open</option><option value="samples/flower_42_0.amb.txt">Core, seed 42, bud to open</option><option value="samples/flower_7_0.amb.txt">Core, seed 7, bud to open</option><option value="samples/rose_2_0.amb.txt">Core rose, seed 2, bud to open</option><option value="samples/bud_11.json">Core bud, seed 11</option><option value="samples/bud_2027.json">Core bud, seed 2027</option></select></div>
   <div class="row" id="seedRow"><label for="seed">Seed</label><input id="seed" type="number" value="7" min="0" /><button id="reroll" title="Random seed">Random</button></div>
   <div class="row" id="flowerRow"><label for="flowerIdx" title="Sibling flowers on the same plant">Flower #</label><input id="flowerIdx" type="number" value="0" min="0" step="1" /><button id="sibling" title="Next sibling flower on this plant">Next sibling</button></div>
   <label id="fullRow" title="Off: fast preview packing. On: the full, canonical bud (much slower)."><input id="fullBud" type="checkbox" /> Full-quality bud (slower)</label>
@@ -115,7 +139,9 @@
   </div></details>
   <div id="info"></div>
   <div id="err"></div>
+  </div>
 </div>
+<div id="grid" hidden><div class="glabel" id="gridLabel0"></div><div class="glabel" id="gridLabel1"></div><div class="glabel" id="gridLabel2"></div><div class="glabel" id="gridLabel3"></div></div>
 <div id="drop">Drop a flower JSON to view it</div>
 <script type="module" src="/src/main.ts"></script>
 </body>
