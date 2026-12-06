@@ -191,3 +191,41 @@ fn peony_opens_its_guard_petals_and_keeps_its_centre_incurved() {
         }
     }
 }
+
+#[test]
+fn complexity_refines_the_opening_grid_and_every_frame_shares_one_export_grid() {
+    assert_eq!(bloom::opening_grid(1.0), (11, 19));
+    let b = bud(11, 0);
+    let s = BloomSettings { complexity: 2.5, ..quick() };
+    let (nu, nv) = bloom::opening_grid(s.complexity);
+    assert!(nu > 11 && nv > 19 && nu % 2 == 1, "{nu}x{nv}");
+    let o = bloom::open_flower(&b, &s);
+    assert_eq!(o.grid, (nu, nv));
+    assert!(o.frames.iter().all(|f| f.pos.iter().all(|p| p.len() == nu * nv)));
+    let doc: serde_json::Value = serde_json::from_str(&bloom::export::flower_json(&b, &o)).unwrap();
+    let n = doc["grid"]["nu"].as_u64().unwrap() * doc["grid"]["nv"].as_u64().unwrap() * 3;
+    for f in doc["frames"].as_array().unwrap() {
+        for p in f["petals"].as_array().unwrap() {
+            assert_eq!(p["mid"].as_array().unwrap().len() as u64, n);
+        }
+    }
+}
+
+#[test]
+fn a_refined_grid_starts_from_the_same_bud_surface() {
+    // The refined petals are resampled from the spline surface the bud
+    // draws, so they pass through every node of the bud's control grid.
+    let b = bud(11, 0);
+    let fine = bloom::petal_grids(&b, 4.0);
+    let coarse = bloom::bud_grids(&b);
+    let (g, c) = (&fine[3], &coarse[3]);
+    assert_eq!((g.nu, g.nv), (21, 37));
+    for v in 0..c.nv {
+        for u in 0..c.nu {
+            let (p, q) = (g.pos[2 * v * g.nu + 2 * u], c.pos[v * c.nu + u]);
+            for k in 0..3 {
+                assert!((p[k] - q[k]).abs() < 1e-12);
+            }
+        }
+    }
+}

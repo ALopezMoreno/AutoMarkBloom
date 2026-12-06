@@ -1,4 +1,4 @@
-//! automark --seed N [--flower K] --json out.json [--species species.json] [--relax N] [--preview] [--frames] [--open N]
+//! automark --seed N [--flower K] --json out.json [--species species.json] [--relax N] [--preview] [--frames] [--open N] [--complexity C]
 
 use automark_core::bloom::{self, BloomSettings};
 use automark_core::{export, grow_bud, PackSettings, PlantSeed, Species};
@@ -12,6 +12,7 @@ fn main() {
     let mut species = Species::peony();
     let mut settings = PackSettings::default();
     let mut open: Option<usize> = None;
+    let mut complexity = 1.0;
     let mut i = 0;
     let value = |i: usize| -> &str {
         args.get(i + 1).map(|s| s.as_str()).unwrap_or_else(|| {
@@ -32,6 +33,7 @@ fn main() {
                 });
             }
             "--relax" => settings.relax_iterations = value(i).parse().expect("--relax takes a number"),
+            "--complexity" => complexity = value(i).parse().expect("--complexity takes a number >= 1"),
             "--open" => open = Some(value(i).parse().expect("--open takes a frame count")),
             "--preview" => {
                 let frames = settings.record_frames;
@@ -43,14 +45,14 @@ fn main() {
                 step = 1;
             }
             other => {
-                eprintln!("unknown argument {other}\nusage: automark --seed N [--flower K] --json out.json [--species rose|peony|file.json] [--relax N] [--preview] [--frames] [--open N]");
+                eprintln!("unknown argument {other}\nusage: automark --seed N [--flower K] --json out.json [--species rose|peony|file.json] [--relax N] [--preview] [--frames] [--open N] [--complexity C]");
                 exit(2);
             }
         }
         i += step;
     }
     let Some(seed) = seed else {
-        eprintln!("usage: automark --seed N [--flower K] --json out.json [--species rose|peony|file.json] [--relax N] [--preview] [--frames] [--open N]");
+        eprintln!("usage: automark --seed N [--flower K] --json out.json [--species rose|peony|file.json] [--relax N] [--preview] [--frames] [--open N] [--complexity C]");
         exit(2);
     };
     let bud = grow_bud(PlantSeed(seed), flower, &species, &settings);
@@ -61,7 +63,7 @@ fn main() {
     );
     let doc = match open {
         Some(frames) => {
-            let opening = bloom::open_flower(&bud, &BloomSettings { frames, ..BloomSettings::default() });
+            let opening = bloom::open_flower(&bud, &BloomSettings { frames, complexity, ..BloomSettings::default() });
             let last = opening.frames.last().expect("at least one opening frame");
             eprintln!("opened over {} frames, final max overlap {:.3}t", opening.frames.len(), last.max_overlap);
             bloom::export::flower_json(&bud, &opening)

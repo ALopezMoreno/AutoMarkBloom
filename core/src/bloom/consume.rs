@@ -162,14 +162,37 @@ fn hinge(fv: f64) -> f64 {
 /// than that (margins, which grow faster, and fast patches) cannot lie in
 /// the pose and must wave or crumple, and tissue that grew less is pulled
 /// taut to it.
+/// Nodes per bud grid cell (across, along): 1 on the bud's own 11 x 19 grid.
+fn cells(nu: usize, nv: usize) -> (f64, f64) {
+    ((nu - 1) as f64 / (crate::sheet::NU - 1) as f64, (nv - 1) as f64 / (crate::sheet::NV - 1) as f64)
+}
+
+/// A per-row value given at the bud's rows, read at fraction `f` of the way
+/// from base to tip (linear between rows).
+fn at_row(rows: &[f64], f: f64) -> f64 {
+    let x = f * (rows.len() - 1) as f64;
+    let i = (math::floor(x) as usize).min(rows.len().saturating_sub(2));
+    let t = x - i as f64;
+    if t == 0.0 {
+        rows[i]
+    } else {
+        rows[i] + t * (rows[i + 1] - rows[i])
+    }
+}
+
 fn excess_of(growth: &[[f64; 2]], nu: usize, nv: usize) -> Vec<[f64; 2]> {
     if growth.len() != nu * nv {
         return vec![[1.0; 2]; nu * nv];
     }
+    // The interior in bud grid cells: two cells in from each side, one up
+    // from the base, two down from the tip, whatever the grid.
+    let (ru, rv) = cells(nu, nv);
+    let (u0, u1) = (math::round(2.0 * ru) as usize, (nu - 1).saturating_sub(math::round(2.0 * ru) as usize));
+    let (v0, v1) = (math::round(rv) as usize, (nv - 1).saturating_sub(math::round(2.0 * rv) as usize));
     let mut mean = [0.0; 2];
     let mut n = 0.0;
-    for v in 1..nv.saturating_sub(2) {
-        for u in 2..nu.saturating_sub(2) {
+    for v in v0..=v1.max(v0) {
+        for u in u0..=u1.max(u0) {
             for c in 0..2 {
                 mean[c] += growth[v * nu + u][c];
             }
@@ -238,26 +261,28 @@ impl Petal {
         // the bud's toward the blade's as `shape` grows; the widest row of
         // each keeps its width.
         let half0_at = |v: usize| (0..nu).map(|u| (self.dtheta[v * nu + u] * self.rho[v]).abs()).fold(0.0, f64::max).max(1e-9);
-        let row_shape: Vec<f64> = match ch.get("outline", p).filter(|o| o.len() == nv) {
+        let row_shape: Vec<f64> = match ch.get("outline", p).filter(|o| o.len() >= 2) {
             Some(o) => {
                 let shape = g("shape", 0.0);
                 let bud: Vec<f64> = (0..nv).map(half0_at).collect();
                 let bmax = bud.iter().cloned().fold(1e-9, f64::max);
-                (0..nv).map(|v| 1.0 + shape * ((o[v] * bmax / bud[v]).clamp(0.25, 8.0) - 1.0)).collect()
+                (0..nv).map(|v| 1.0 + shape * ((at_row(o, fv(v)) * bmax / bud[v]).clamp(0.25, 8.0) - 1.0)).collect()
             }
             None => vec![1.0; nv],
         };
         // Grown margin: the blade's margin growth at each row and side,
         // reached as `shape` grows, fading over two columns into the blade.
-        let margin = ch.get("margin", p).filter(|m| m.len() == 2 * nv);
+        let margin = ch.get("margin", p).filter(|m| m.len() >= 4 && m.len() % 2 == 0);
         let shape = g("shape", 0.0);
+        let (ru, _) = cells(nu, nv);
         let excess: Vec<[f64; 2]> = (0..nu * nv)
             .map(|i| {
                 let (u, v) = (i % nu, i / nu);
                 let m = margin.map_or(1.0, |m| {
-                    let side = if 2 * u < nu - 1 { 0 } else { nv };
-                    let w = (1.0 - u.min(nu - 1 - u) as f64 / 2.0).max(0.0);
-                    1.0 + shape * (m[side + v] - 1.0) * w
+                    let half = m.len() / 2;
+                    let side = if 2 * u < nu - 1 { &m[..half] } else { &m[half..] };
+                    let w = (1.0 - u.min(nu - 1 - u) as f64 / (2.0 * ru)).max(0.0);
+                    1.0 + shape * (at_row(side, fv(v)) - 1.0) * w
                 });
                 let e = self.excess[i];
                 [(e[0] * m).max(1.0), (e[1] * m).max(1.0)]

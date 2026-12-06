@@ -155,7 +155,8 @@ they are about 30\% of the way there), much as a peony looks just after it
 opens.
 
 \subsection{From channels to a pose}\label{sec:opening-pose}
-For each petal, on its $11\times19$ control grid, the pose is built from the
+For each petal, on its opening grid (\cref{sec:opening-complexity}; the bud's
+$11\times19$ control grid at complexity 1), the pose is built from the
 petal's laid-out sheet (where it sat on its shell before packing) and its
 packed sheet:
 \begin{enumerate}[leftmargin=*]
@@ -232,6 +233,30 @@ opening reads these channels, so the bud and its digests are unchanged.
 With all channels at their neutral values the pose is the packed bud exactly
 (a test checks this to $10^{-9}$).
 
+\subsection{Complexity}\label{sec:opening-complexity}
+The bud grows and packs on an $11\times19$ control grid per petal, and its
+output and digests never change. The opening may resolve petals more finely:
+the flower's \emph{complexity} $C\ge1$ (\texttt{BloomSettings::complexity},
+\texttt{automark --complexity}) divides the grid spacing by $\sqrt C$, so the
+opening grid has about $C$ times the bud's nodes ($C=1$ is the bud's grid,
+$C=4$ is $21\times37$; across, the number of spans is kept even so the petal
+keeps a centre column). Cost follows the node count, so an opening's run time
+grows about linearly with $C$.
+
+At the start of the opening each packed petal, its laid-out sheet, its
+thickness and its growth record are resampled onto that grid: positions from
+the same interpolating spline surface the bud draws (so the refined petal
+passes through every bud node), thickness and growth linearly. Everything the
+pose reads in grid units is quoted in bud cells instead (the interior that
+excess growth is measured against, the two-column margin band, the outline and
+margin channels given per bud row), and per-node terms of the relaxation scale
+with area (\cref{sec:opening-relax}), so a finer grid draws the same flower
+more finely rather than a different one. The bending floor of $\sqrt2$ cells
+shrinks with the spacing, so finer waves become possible; how fine they come
+out is then set by the growth fields that drive them. The exported flower uses
+enough samples per bud span (2, or more at high $C$) for both stages to share
+one grid.
+
 \subsection{Relaxation}\label{sec:opening-relax}
 Each step relaxes the control points toward the pose by minimising
 \[
@@ -242,24 +267,33 @@ Each step relaxes the control points toward the pose by minimising
   $40\,t_0/t_{\mathrm{cap}}$ ($10\,t_0/t_{\mathrm{cap}}$ on diagonals), at the
   rest lengths above: a sheet's stretching stiffness goes as its thickness;
 \item bending on every three consecutive points along each direction,
-  $\tfrac12\cdot80\,(t_0/t_{\mathrm{cap}})^3 (h_{\mathrm{ref}}/h)^2\,\lVert\vect r\rVert^2$, with
+  $\tfrac12\cdot40\,\ell^2\,(t_0/t_{\mathrm{cap}})^3 (h_{\mathrm{ref}}/h)^2\,\lVert\vect r\rVert^2$, with
   $\vect r$ the second difference of the displacement from the pose, so the
   pose's own curvature costs nothing, $h$ the pose's spacing of the three
-  points and $h_{\mathrm{ref}}$ the packed bud's mean spacing. A sheet's
-  bending energy goes as $t^3\kappa^2$ and a second difference as $h^2\kappa$,
-  so closely spaced points (a narrow tip) need the $1/h^2$ to resist bending as
-  much. The constant 80 sets the shortest wave the $11\times19$ grid is asked
-  to draw: the bending to stretching ratio of real petal tissue would buckle
-  margins at a wavelength well under one grid cell, which a coarse grid can
-  only show as single-node spikes;
-\item a weak pose spring $\tfrac12\cdot2\,\lVert\x - \vect p\rVert^2$;
-\item contact between petals, $\tfrac12\cdot1500\,[d_{\min}-d]_+^2$, evaluated on
-  $2\times2$ samples per grid cell (777 per petal) against the other petals'
+  points and $h_{\mathrm{ref}}$ the packed petals' mean spacing on the
+  opening grid. A sheet's bending energy goes as $t^3\kappa^2$ and a second
+  difference as $h^2\kappa$, so closely spaced points (a narrow tip) need the
+  $1/h^2$ to resist bending as much. The ratio of bending to stretching
+  stiffness is a sheet's bending length squared; here it is $\ell^2 = 2$ in
+  units of the grid spacing (\texttt{bend\_cells2}), so the bending length
+  is $\sqrt2$ cells \emph{of whatever grid the flower opens on}. Real petal
+  tissue has a bending length of a fraction of its thickness and would buckle
+  its margins in waves far finer than a grid cell, which a grid can only draw
+  as single-node spikes. Tied to the grid, the bending length is a floor: no
+  wave shorter than a few cells, while longer waves that growth drives stay
+  free, and a finer grid lowers the floor with it;
+\item a weak pose spring $\tfrac12\cdot2\,a\,\lVert\x - \vect p\rVert^2$;
+\item contact between petals, $\tfrac12\cdot1500\,a_c\,[d_{\min}-d]_+^2$, evaluated on
+  $2\times2$ samples per grid cell at complexity 1 (777 per petal) against the other petals'
   triangles, each sample's force spread back to its four control points
   bilinearly so the gradient stays exact;
-\item the core, $\tfrac12\cdot400\,[R_0 + t/2 - \rt(\x)]_+^2$.
+\item the core, $\tfrac12\cdot400\,a\,[R_0 + t/2 - \rt(\x)]_+^2$.
 \end{itemize}
-There is no sepal envelope and no layer band any more; the base row stays
+Here $a$ is the petal area per node and $a_c$ per contact sample, relative to
+the bud's grid (both 1 at complexity 1), so the pull, contact and core act per
+unit of petal whatever the resolution. Springs need no such factor: a spring's
+energy $\tfrac12 k\,\Delta l^2$ is already a strain squared times its cell's
+area. There is no sepal envelope and no layer band any more; the base row stays
 pinned. Contact is a soft penalty, and the worst overlap is reported per frame.
 
 Contact candidates are found as in the bud (\cref{sec:packing}), with a skin

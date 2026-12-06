@@ -25,11 +25,24 @@ pub struct RelaxSettings {
     pub dt_max: f64,
     pub k_stretch: f64,
     pub k_shear: f64,
-    pub k_bend: f64,
+    /// Bending as (bending length / grid spacing)^2: bending stiffness per
+    /// second difference is `k_stretch` times this, times (t/t_cap)^3, at the
+    /// grid's own spacing. A sheet's bending length is sqrt(bending /
+    /// stretching stiffness); a real petal's is a fraction of its thickness,
+    /// so its margins would buckle at waves far finer than any grid cell,
+    /// which a grid can only draw as single-node spikes. Tying the bending
+    /// length to the grid spacing instead makes it a floor: no wave shorter
+    /// than a few cells, while longer waves that growth drives stay free.
+    /// A finer grid (`BloomSettings::complexity`) lowers the floor with it.
+    pub bend_cells2: f64,
+    /// Pose, contact and core stiffness for the bud's grid; on a finer grid
+    /// each node or contact sample stands for less petal, and they scale down
+    /// with its area, so the flower's mechanics do not depend on resolution.
     pub k_pose: f64,
     pub k_contact: f64,
     pub k_core: f64,
-    /// Contact samples per quad side.
+    /// Contact samples per quad side on the bud's grid; a finer grid takes
+    /// fewer per quad, keeping about as many per unit of petal.
     pub contact_samples: usize,
     /// Keep FIRE's velocity and step size from one settling step to the
     /// next, so the flower keeps moving as it grows instead of starting
@@ -44,7 +57,7 @@ impl Default for RelaxSettings {
             dt_max: 0.06,
             k_stretch: 40.0,
             k_shear: 10.0,
-            k_bend: 80.0,
+            bend_cells2: 2.0,
             k_pose: 2.0,
             k_contact: 1500.0,
             k_core: 400.0,
@@ -86,9 +99,13 @@ pub struct Flower {
     fire: Option<(Vec<[f64; 3]>, f64, f64, usize)>,
     pub shells: Shells,
     pub cap: f64,
-    /// Mean spring length of the packed bud, the grid spacing bending
-    /// stiffness is quoted at.
+    /// Mean spring length of the packed petals on this grid, the grid
+    /// spacing bending stiffness is quoted at.
     pub h_ref: f64,
+    /// Petal area per node relative to the bud's grid (1 there).
+    pub area: f64,
+    /// Petal area per contact sample relative to the bud's grid.
+    pub contact_area: f64,
 }
 
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -119,7 +136,13 @@ impl Flower {
         }
         let cap = thick.iter().cloned().fold(0.0, f64::max);
         let layout: Vec<_> = grids.iter().zip(&offset).map(|(g, &o)| (o, g.nu, g.nv)).collect();
-        let mut contacts = Contacts::new(&layout, s.contact_samples);
+        // Grid refinement against the bud's 11 x 19 (1 on the bud's grid).
+        let (ru, rv) = grids.first().map_or((1.0, 1.0), |g| ((g.nu - 1) as f64 / (crate::sheet::NU - 1) as f64, (g.nv - 1) as f64 / (crate::sheet::NV - 1) as f64));
+        let area = 1.0 / (ru * rv);
+        let per_side = (math::round(s.contact_samples as f64 / ru) as usize).max(1);
+        let density = per_side as f64 * ru / s.contact_samples.max(1) as f64;
+        let contact_area = 1.0 / (density * density);
+        let mut contacts = Contacts::new(&layout, per_side);
         contacts.rebuild(&x, Self::skin_reach(cap).1);
         let (pose, anchor) = (x.clone(), x.clone());
         let (mut hs, mut hn) = (0.0, 0.0);
@@ -132,7 +155,7 @@ impl Flower {
             }
         }
         let h_ref = hs / f64::max(hn, 1.0);
-        Flower { petals, offset, x, thick, owner, pose, contacts, anchor, fire: None, shells: shells.clone(), cap, h_ref }
+        Flower { petals, offset, x, thick, owner, pose, contacts, anchor, fire: None, shells: shells.clone(), cap, h_ref, area, contact_area }
     }
 
     /// Verlet skin and contact search reach for a thickness cap.
@@ -168,7 +191,7 @@ impl Flower {
                 // second difference and must cost as much.
                 let tb = pt.thick0[b - o] / self.cap;
                 let h = 0.5 * (norm(sub(pose[a], pose[b])) + norm(sub(pose[b], pose[c]))) / self.h_ref;
-                let kk = s.k_bend * tb * tb * tb / (h * h).max(1e-4);
+                let kk = s.k_stretch * s.bend_cells2 * tb * tb * tb / (h * h).max(1e-4);
                 let mut r = [0.0; 3];
                 for i in 0..3 {
                     r[i] = (x[a][i] - pose[a][i]) - 2.0 * (x[b][i] - pose[b][i]) + (x[c][i] - pose[c][i]);
@@ -192,16 +215,18 @@ impl Flower {
         }
         for (i, &xi) in x.iter().enumerate() {
             let d = sub(xi, pose[i]);
-            e += 0.5 * s.k_pose * (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-            add_scaled(&mut grad[i], s.k_pose, d);
+            let k = s.k_pose * self.area;
+            e += 0.5 * k * (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            add_scaled(&mut grad[i], k, d);
         }
-        e += self.contacts.energy(x, &self.thick, s.k_contact, grad, &self.anchor);
+        e += self.contacts.energy(x, &self.thick, s.k_contact * self.contact_area, grad, &self.anchor);
         let sh = &self.shells;
         for (i, &xi) in x.iter().enumerate() {
             let inn = (sh.core + 0.5 * self.thick[i]) - sh.scaled_radius(xi);
             if inn > 0.0 {
-                e += 0.5 * s.k_core * inn * inn;
-                add_scaled(&mut grad[i], -s.k_core * inn, sh.grad_scaled_radius(xi));
+                let k = s.k_core * self.area;
+                e += 0.5 * k * inn * inn;
+                add_scaled(&mut grad[i], -k * inn, sh.grad_scaled_radius(xi));
             }
         }
         e

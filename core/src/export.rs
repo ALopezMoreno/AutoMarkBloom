@@ -74,8 +74,8 @@ fn q(x: f64) -> f64 {
 
 /// Evaluate one petal's control points into format order (rows base -> tip,
 /// columns edge -> edge), flipping columns so d/du x d/dv faces outward.
-fn petal_frame(sheet: &crate::sheet::Sheet, shells: &crate::shells::Shells, nu: usize, nv: usize) -> PetalFrame {
-    let (pts, th) = sheet.evaluate(SAMPLES_ALONG, SAMPLES_ACROSS);
+fn petal_frame(sheet: &crate::sheet::Sheet, shells: &crate::shells::Shells, samples: usize, nu: usize, nv: usize) -> PetalFrame {
+    let (pts, th) = sheet.evaluate(samples, samples);
     let mut facing = 0.0;
     for a in 0..nu - 1 {
         for c in 0..nv - 1 {
@@ -112,8 +112,15 @@ fn value(v: &[f64]) -> Value {
 /// as frames with t from -1 (first stage) to 0 (closed bud); otherwise one
 /// frame at t = 0.
 pub fn flower_json(bud: &Bud) -> String {
-    let nu = crate::sheet::Sheet::along(SAMPLES_ALONG);
-    let nv = crate::sheet::Sheet::across(SAMPLES_ACROSS);
+    flower_json_at(bud, SAMPLES_ALONG)
+}
+
+/// `flower_json` with `samples` per control-grid span both ways (the
+/// canonical bud export uses `SAMPLES_ALONG`; an opening on a finer grid
+/// asks for more so both stages share one grid).
+pub fn flower_json_at(bud: &Bud, samples: usize) -> String {
+    let nu = crate::sheet::Sheet::along(samples);
+    let nv = crate::sheet::Sheet::across(samples);
     let infos = bud
         .sheets
         .iter()
@@ -130,7 +137,7 @@ pub fn flower_json(bud: &Bud) -> String {
             .map(|(s, pos)| {
                 let mut s = s.clone();
                 s.pos.clone_from(pos);
-                petal_frame(&s, &bud.shells, nu, nv)
+                petal_frame(&s, &bud.shells, samples, nu, nv)
             })
             .collect();
         let mut channels = BTreeMap::new();
@@ -138,7 +145,7 @@ pub fn flower_json(bud: &Bud) -> String {
         frames.push(Frame { t: q(f.stage as f64 / last - 1.0), stage: "bud", channels, petals });
     }
     if frames.is_empty() {
-        let petals = bud.sheets.iter().map(|s| petal_frame(s, &bud.shells, nu, nv)).collect();
+        let petals = bud.sheets.iter().map(|s| petal_frame(s, &bud.shells, samples, nu, nv)).collect();
         frames.push(Frame { t: 0.0, stage: "bud", channels: BTreeMap::new(), petals });
     }
     // Every channel's value goes in the first frame. Frames that recorded
