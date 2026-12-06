@@ -29,7 +29,8 @@ fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 
 /// Same orientation rule as the bud export, decided once on the bud so every
 /// frame of a petal keeps the same winding.
-fn flips(bud: &Bud, nu: usize, nv: usize) -> Vec<bool> {
+fn flips(bud: &Bud) -> Vec<bool> {
+    let (nu, nv) = (Sheet::along(SAMPLES_ALONG), Sheet::across(SAMPLES_ACROSS));
     bud.sheets
         .iter()
         .map(|s| {
@@ -49,23 +50,17 @@ fn flips(bud: &Bud, nu: usize, nv: usize) -> Vec<bool> {
         .collect()
 }
 
-/// Linear refinement of a per-node field onto the evaluated grid, the same
+/// A per-node field on the opening grid (`cu` x `cv`), linearly
+/// interpolated onto the exported grid (`nu` along x `nv` across), the same
 /// sampling `Sheet::evaluate` uses for thickness.
-fn refine_field(v: &[f64], cu: usize, cv: usize, dims: usize, flip: bool) -> Vec<Value> {
-    let (nu, nv) = (Sheet::along(SAMPLES_ALONG), Sheet::across(SAMPLES_ACROSS));
+fn refine_field(v: &[f64], cu: usize, cv: usize, nu: usize, nv: usize, dims: usize, flip: bool) -> Vec<Value> {
+    let f = crate::sheet::resample_field(v, dims, cu, cv, nv, nu);
     let mut out = Vec::with_capacity(nu * nv * dims);
     for a in 0..nu {
-        let fa = a as f64 / SAMPLES_ALONG as f64;
-        let (r0, r1, wa) = (fa as usize, (fa as usize + 1).min(cv - 1), fa - (fa as usize) as f64);
         for c in 0..nv {
             let c = if flip { nv - 1 - c } else { c };
-            let fc = c as f64 / SAMPLES_ACROSS as f64;
-            let (c0, c1, wc) = (fc as usize, (fc as usize + 1).min(cu - 1), fc - (fc as usize) as f64);
             for d in 0..dims {
-                let g = |r: usize, k: usize| v[(r * cu + k) * dims + d];
-                let lo = g(r0, c0) + wc * (g(r0, c1) - g(r0, c0));
-                let hi = g(r1, c0) + wc * (g(r1, c1) - g(r1, c0));
-                out.push(num(lo + wa * (hi - lo)));
+                out.push(num(f[(a * nv + c) * dims + d]));
             }
         }
     }
@@ -98,10 +93,11 @@ fn declare(ch: &Channels, existing: &mut Vec<Value>) {
 
 /// The bud's document plus the opening frames.
 pub fn flower_json(bud: &Bud, opening: &Opening) -> String {
-    let mut doc: Value = serde_json::from_str(&crate::export::flower_json(bud)).expect("bud JSON parses");
-    let (nu, nv) = (Sheet::along(SAMPLES_ALONG), Sheet::across(SAMPLES_ACROSS));
-    let cu = crate::sheet::NU;
-    let flip = flips(bud, nu, nv);
+    let samples = opening.export_samples;
+    let mut doc: Value = serde_json::from_str(&crate::export::flower_json_at(bud, samples)).expect("bud JSON parses");
+    let (nu, nv) = (Sheet::along(samples), Sheet::across(samples));
+    let (cu, cv) = opening.grid;
+    let flip = flips(bud);
     doc["flower_index"] = json!(opening.flower_index);
 
     let mut decl = doc.get("channels").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -119,10 +115,9 @@ pub fn flower_json(bud: &Bud, opening: &Opening) -> String {
     for f in &opening.frames {
         let ch = &f.channels;
         let mut petals = Vec::new();
-        for (p, s) in bud.sheets.iter().enumerate() {
-            let sheet = Sheet { petal: s.petal, layer: s.layer, pos: f.pos[p].clone(), thick: f.thick[p].clone() };
-            let (pts, th) = sheet.evaluate(SAMPLES_ALONG, SAMPLES_ACROSS);
-            let cv = f.pos[p].len() / cu;
+        for p in 0..bud.sheets.len() {
+            let pts = crate::sheet::resample(&f.pos[p], cu, cv, nv, nu);
+            let th = crate::sheet::resample_field(&f.thick[p], 1, cu, cv, nv, nu);
             let (mut mid, mut thick) = (Vec::with_capacity(nu * nv * 3), Vec::with_capacity(nu * nv));
             for a in 0..nu {
                 for c in 0..nv {
@@ -136,7 +131,7 @@ pub fn flower_json(bud: &Bud, opening: &Opening) -> String {
             for spec in ch.specs().filter(|s| s.export && s.scope != Scope::Flower) {
                 let v = ch.get(&spec.name, p).expect("declared");
                 let val = match spec.scope {
-                    Scope::Point => Value::Array(refine_field(v, cu, cv, spec.dims, flip[p])),
+                    Scope::Point => Value::Array(refine_field(v, cu, cv, nu, nv, spec.dims, flip[p])),
                     _ => value(v),
                 };
                 pc.insert(spec.name.clone(), val);

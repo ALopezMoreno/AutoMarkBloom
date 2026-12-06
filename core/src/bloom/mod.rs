@@ -25,6 +25,7 @@ pub mod relax;
 pub use channels::{ChannelSpec, Channels, Input, Param, Rule, Scope};
 pub use relax::RelaxSettings;
 
+use crate::math;
 use crate::sheet::Sheet;
 use crate::Bud;
 
@@ -34,13 +35,39 @@ pub struct BloomSettings {
     pub frames: usize,
     /// Chain steps per frame.
     pub substeps: usize,
+    /// The flower's complexity: how finely its petals are resolved while it
+    /// opens, as the number of grid nodes per petal relative to the bud's
+    /// 11 x 19 control grid (1 = the bud's grid). The grid spacing is the
+    /// bud's divided by sqrt(complexity), so the cost of an opening grows
+    /// about linearly with it, and the shortest wave a petal can hold
+    /// (`RelaxSettings::bend_cells`) shrinks with the spacing: higher
+    /// complexity gives finer frills and crumples from the same growth.
+    pub complexity: f64,
     pub relax: RelaxSettings,
 }
 
 impl Default for BloomSettings {
     fn default() -> Self {
-        BloomSettings { frames: 24, substeps: 1, relax: RelaxSettings::default() }
+        BloomSettings { frames: 24, substeps: 1, complexity: 1.0, relax: RelaxSettings::default() }
     }
+}
+
+/// Opening control grid (across, along) for a complexity: the bud's 11 x 19
+/// with each spacing divided by sqrt(complexity).
+pub fn opening_grid(complexity: f64) -> (usize, usize) {
+    let (bu, bv) = (crate::sheet::NU - 1, crate::sheet::NV - 1);
+    let r = math::sqrt(complexity.max(1.0));
+    // Across, an even number of spans keeps a centre column.
+    let su = 2 * (math::round(0.5 * bu as f64 * r) as usize).max(bu / 2);
+    (su + 1, (math::round(bv as f64 * r) as usize).max(bv) + 1)
+}
+
+/// Samples per bud grid span in the exported flower: the canonical 2, or
+/// more so the exported grid is at least as fine as the opening's.
+pub fn export_samples(complexity: f64) -> usize {
+    let (nu, nv) = opening_grid(complexity);
+    let (bu, bv) = (crate::sheet::NU - 1, crate::sheet::NV - 1);
+    crate::export::SAMPLES_ALONG.max((nu - 1).div_ceil(bu)).max((nv - 1).div_ceil(bv))
 }
 
 /// One opening frame: geometry and channels at time t.
@@ -57,6 +84,10 @@ pub struct Frame {
 
 pub struct Opening {
     pub flower_index: u64,
+    /// Control grid of every frame's petals (across, along).
+    pub grid: (usize, usize),
+    /// Samples per bud grid span of the exported flower (`export_samples`).
+    pub export_samples: usize,
     pub frames: Vec<Frame>,
 }
 
@@ -118,8 +149,42 @@ pub fn bud_inputs(bud: &Bud) -> Vec<Input> {
     inputs
 }
 
-/// The bud's petals with their laid-out (pre-packing) shapes.
+/// The bud's petals with their laid-out (pre-packing) shapes, on the bud's
+/// own control grid.
 pub fn bud_grids(bud: &Bud) -> Vec<relax::Grid> {
+    petal_grids(bud, 1.0)
+}
+
+/// The bud's petals on the opening grid for `complexity` (`opening_grid`):
+/// packed and laid shapes resampled from the same spline surface the bud
+/// draws, thickness and growth interpolated linearly.
+pub fn petal_grids(bud: &Bud, complexity: f64) -> Vec<relax::Grid> {
+    let (nu, nv) = opening_grid(complexity);
+    bud_grids_native(bud)
+        .into_iter()
+        .map(|g| {
+            if (g.nu, g.nv) == (nu, nv) {
+                return g;
+            }
+            let growth = if g.growth.is_empty() {
+                vec![]
+            } else {
+                let flat: Vec<f64> = g.growth.iter().flat_map(|x| x.iter().cloned()).collect();
+                crate::sheet::resample_field(&flat, 2, g.nu, g.nv, nu, nv).chunks(2).map(|c| [c[0], c[1]]).collect()
+            };
+            relax::Grid {
+                pos: crate::sheet::resample(&g.pos, g.nu, g.nv, nu, nv),
+                laid: crate::sheet::resample(&g.laid, g.nu, g.nv, nu, nv),
+                thick: crate::sheet::resample_field(&g.thick, 1, g.nu, g.nv, nu, nv),
+                growth,
+                nu,
+                nv,
+            }
+        })
+        .collect()
+}
+
+fn bud_grids_native(bud: &Bud) -> Vec<relax::Grid> {
     bud.sheets
         .iter()
         .enumerate()
@@ -136,7 +201,8 @@ pub fn bud_grids(bud: &Bud) -> Vec<relax::Grid> {
 
 /// Open `bud` with the given channel program and inputs.
 pub fn open_with(bud: &Bud, specs: &[ChannelSpec], inputs: &[Input], s: &BloomSettings) -> Result<Opening, channels::ChannelError> {
-    let grids = bud_grids(bud);
+    let grids = petal_grids(bud, s.complexity);
+    let grid = grids.first().map_or(opening_grid(s.complexity), |g| (g.nu, g.nv));
     let nodes: Vec<usize> = grids.iter().map(|g| g.pos.len()).collect();
     let mut ch = Channels::new(specs, inputs, &nodes, flower_seed(bud, bud.flower.index))?;
     let mut flower = relax::Flower::new(&grids, &bud.shells, &s.relax);
@@ -159,7 +225,7 @@ pub fn open_with(bud: &Bud, specs: &[ChannelSpec], inputs: &[Input], s: &BloomSe
             });
         }
     }
-    Ok(Opening { flower_index: bud.flower.index, frames })
+    Ok(Opening { flower_index: bud.flower.index, grid, export_samples: export_samples(s.complexity), frames })
 }
 
 /// Open `bud` with the default program and the bud's latents.

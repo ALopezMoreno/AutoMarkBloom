@@ -24,7 +24,8 @@ fn main() {
     let env = |k: &str| std::env::var(k).ok().map(|v| v.parse::<f64>().unwrap());
     if let Some(v) = env("FRAMES") { s.frames = v as usize; }
     if let Some(v) = env("ITERS") { s.relax.iterations = v as usize; }
-    if let Some(v) = env("KBEND") { s.relax.k_bend = v; }
+    if let Some(v) = env("BEND_CELLS2") { s.relax.bend_cells2 = v; }
+    if let Some(v) = env("COMPLEXITY") { s.complexity = v; }
     if let Some(v) = env("KPOSE") { s.relax.k_pose = v; }
     if let Some(v) = env("KSTRETCH") { s.relax.k_stretch = v; s.relax.k_shear = v / 4.0; }
     if let Some(v) = env("DT") { s.relax.dt_max = v; }

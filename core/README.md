@@ -9,6 +9,7 @@ cargo run --release -- --seed 11 --preview --json bud.json  # about 2x faster, l
 cargo run --release -- --seed 11 --json bud.json --species dahlia.json
 cargo run --release -- --seed 11 --json bud.json --frames      # include the bud's growth stages
 cargo run --release -- --seed 11 --json flower.json --frames --open 24  # bud stages, then 24 opening frames
+cargo run --release -- --seed 11 --json flower.json --open 24 --complexity 4  # open on a finer petal grid (about 4x the nodes)
 cargo test --release
 ```
 

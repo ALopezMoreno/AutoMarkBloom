@@ -137,6 +137,90 @@ fn refine(pts: &[[f64; 3]], s: usize) -> Vec<[f64; 3]> {
     out
 }
 
+/// Interpolating spline through `pts` sampled at `n_out` evenly spaced
+/// parameters, ends included; the same as `refine` when the ratio is whole.
+fn refine_to(pts: &[[f64; 3]], n_out: usize) -> Vec<[f64; 3]> {
+    let n = pts.len();
+    if n < 2 || n_out < 2 {
+        return vec![pts[0]; n_out.max(1)];
+    }
+    if (n_out - 1) % (n - 1) == 0 {
+        return refine(pts, (n_out - 1) / (n - 1));
+    }
+    let get = |i: isize| -> [f64; 3] {
+        if i < 0 {
+            let (a, b) = (pts[0], pts[1]);
+            [2.0 * a[0] - b[0], 2.0 * a[1] - b[1], 2.0 * a[2] - b[2]]
+        } else if i as usize >= n {
+            let (a, b) = (pts[n - 1], pts[n - 2]);
+            [2.0 * a[0] - b[0], 2.0 * a[1] - b[1], 2.0 * a[2] - b[2]]
+        } else {
+            pts[i as usize]
+        }
+    };
+    (0..n_out)
+        .map(|j| {
+            if j + 1 == n_out {
+                return pts[n - 1];
+            }
+            let x = j as f64 * (n - 1) as f64 / (n_out - 1) as f64;
+            let i = (math::floor(x) as usize).min(n - 2);
+            let i = i as isize;
+            catmull_rom(get(i - 1), get(i), get(i + 1), get(i + 2), x - i as f64)
+        })
+        .collect()
+}
+
+/// Linear interpolation of `v` at `n_out` evenly spaced parameters.
+fn lerp_to(v: &[f64], n_out: usize) -> Vec<f64> {
+    let n = v.len();
+    if n < 2 || n_out < 2 {
+        return vec![v[0]; n_out.max(1)];
+    }
+    (0..n_out)
+        .map(|j| {
+            if j + 1 == n_out {
+                return v[n - 1];
+            }
+            let x = j as f64 * (n - 1) as f64 / (n_out - 1) as f64;
+            let i = (math::floor(x) as usize).min(n - 2);
+            let f = x - i as f64;
+            v[i] + f * (v[i + 1] - v[i])
+        })
+        .collect()
+}
+
+/// A control grid (`nu` x `nv`, v-major) as the same interpolating spline
+/// surface `Sheet::evaluate` draws, sampled on an `out_nu` x `out_nv` grid
+/// (v-major, corners kept). With whole ratios it equals `evaluate`.
+pub fn resample(pos: &[[f64; 3]], nu: usize, nv: usize, out_nu: usize, out_nv: usize) -> Vec<[f64; 3]> {
+    let rows: Vec<Vec<[f64; 3]>> = (0..nv).map(|v| refine_to(&pos[v * nu..(v + 1) * nu], out_nu)).collect();
+    let mut out = vec![[0.0; 3]; out_nu * out_nv];
+    for c in 0..out_nu {
+        let col: Vec<[f64; 3]> = rows.iter().map(|r| r[c]).collect();
+        for (a, p) in refine_to(&col, out_nv).into_iter().enumerate() {
+            out[a * out_nu + c] = p;
+        }
+    }
+    out
+}
+
+/// A per-node field (`nu` x `nv`, v-major, `dims` values per node) linearly
+/// interpolated onto an `out_nu` x `out_nv` grid, as `evaluate` does thickness.
+pub fn resample_field(v: &[f64], dims: usize, nu: usize, nv: usize, out_nu: usize, out_nv: usize) -> Vec<f64> {
+    let mut out = vec![0.0; out_nu * out_nv * dims];
+    for d in 0..dims {
+        let rows: Vec<Vec<f64>> = (0..nv).map(|r| lerp_to(&(0..nu).map(|u| v[(r * nu + u) * dims + d]).collect::<Vec<_>>(), out_nu)).collect();
+        for c in 0..out_nu {
+            let col: Vec<f64> = rows.iter().map(|r| r[c]).collect();
+            for (a, x) in lerp_to(&col, out_nv).into_iter().enumerate() {
+                out[(a * out_nu + c) * dims + d] = x;
+            }
+        }
+    }
+    out
+}
+
 fn refine_scalar(v: &[f64], s: usize) -> Vec<f64> {
     let mut out = Vec::with_capacity((v.len() - 1) * s + 1);
     for i in 0..v.len() - 1 {
