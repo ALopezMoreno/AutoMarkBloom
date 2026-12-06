@@ -229,3 +229,25 @@ fn a_refined_grid_starts_from_the_same_bud_surface() {
         }
     }
 }
+
+#[test]
+fn finer_grids_concentrate_margin_growth_without_adding_any_on_the_bud_grid() {
+    use automark_core::bloom::detail::{concentrate_margins, margin_band, subgrid_log_growth, Grids};
+    // On the bud grid nothing changes.
+    let (nu, nv) = (11, 19);
+    let e: Vec<[f64; 2]> = (0..nu * nv).map(|i| [1.0 + (i % 7) as f64 * 0.1, 1.0 + (i % 5) as f64 * 0.2]).collect();
+    assert_eq!(concentrate_margins(&e, nu, nv, 1.0, 1.0), e);
+    let none = subgrid_log_growth(3, 0, 0.2, 1.5, Grids { bud: (nu, nv), fine: (nu, nv) });
+    assert!(none.iter().all(|&x| x == 0.0));
+    // A finer band holds the same extra tissue across the margin.
+    for r in [1.0, 2.0, 2.8] {
+        let n = 400;
+        let dx = 2.0 * r / n as f64;
+        let total: f64 = (0..n).map(|k| margin_band((k as f64 + 0.5) * dx, r) * dx / r).sum();
+        assert!((total - 1.0).abs() < 1e-6, "band integral {total} at r {r}");
+    }
+    // Sub-grid growth on a finer grid is there, and holds nothing the bud grid holds.
+    let g = Grids { bud: (nu, nv), fine: (29, 52) };
+    let f = subgrid_log_growth(3, 0, 0.2, 1.5, g);
+    assert!(f.iter().any(|&x| x.abs() > 1e-3));
+}

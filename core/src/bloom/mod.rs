@@ -18,6 +18,7 @@
 pub mod channels;
 pub mod consume;
 pub mod contact;
+pub mod detail;
 pub mod export;
 pub mod program;
 pub mod relax;
@@ -160,17 +161,31 @@ pub fn bud_grids(bud: &Bud) -> Vec<relax::Grid> {
 /// draws, thickness and growth interpolated linearly.
 pub fn petal_grids(bud: &Bud, complexity: f64) -> Vec<relax::Grid> {
     let (nu, nv) = opening_grid(complexity);
+    let seed = flower_seed(bud, bud.flower.index);
     bud_grids_native(bud)
         .into_iter()
-        .map(|g| {
+        .enumerate()
+        .map(|(p, g)| {
             if (g.nu, g.nv) == (nu, nv) {
                 return g;
             }
+            // Growth below the bud grid (`detail`): the bud's growth rule at
+            // the opening grid's node scale, on top of the recorded growth.
             let growth = if g.growth.is_empty() {
                 vec![]
             } else {
                 let flat: Vec<f64> = g.growth.iter().flat_map(|x| x.iter().cloned()).collect();
-                crate::sheet::resample_field(&flat, 2, g.nu, g.nv, nu, nv).chunks(2).map(|c| [c[0], c[1]]).collect()
+                let bud_grid = detail::Grids { bud: (g.nu, g.nv), fine: (nu, nv) };
+                let spread = detail::interior_spread(&g.growth, g.nu, g.nv);
+                let fine = detail::subgrid_log_growth(seed, p, spread, bud.traits.growth_correlation, bud_grid);
+                crate::sheet::resample_field(&flat, 2, g.nu, g.nv, nu, nv)
+                    .chunks(2)
+                    .zip(&fine)
+                    .map(|(c, &d)| {
+                        let k = math::exp(d);
+                        [c[0] * k, c[1] * k]
+                    })
+                    .collect()
             };
             relax::Grid {
                 pos: crate::sheet::resample(&g.pos, g.nu, g.nv, nu, nv),

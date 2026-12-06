@@ -248,14 +248,36 @@ thickness and its growth record are resampled onto that grid: positions from
 the same interpolating spline surface the bud draws (so the refined petal
 passes through every bud node), thickness and growth linearly. Everything the
 pose reads in grid units is quoted in bud cells instead (the interior that
-excess growth is measured against, the two-column margin band, the outline and
-margin channels given per bud row), and per-node terms of the relaxation scale
-with area (\cref{sec:opening-relax}), so a finer grid draws the same flower
-more finely rather than a different one. The bending floor of $\sqrt2$ cells
-shrinks with the spacing, so finer waves become possible; how fine they come
-out is then set by the growth fields that drive them. The exported flower uses
-enough samples per bud span (2, or more at high $C$) for both stages to share
-one grid.
+excess growth is measured against, the outline and margin channels given per
+bud row), and per-node terms of the relaxation scale with area
+(\cref{sec:opening-relax}), so a finer grid draws the same large-scale flower.
+The bending floor of $\sqrt2$ cells shrinks with the spacing, so finer waves
+become possible. The exported flower uses enough samples per bud span (2, or
+more at high $C$) for both stages to share one grid.
+
+\paragraph{Detail below the bud grid.} Finer waves only appear if growth
+drives them, and the bud's growth record holds nothing finer than its own
+nodes. Two parts of that record are averages the bud grid could not resolve,
+and a finer grid resolves them with the bud's own rules
+(\texttt{bloom::detail}); on the bud's grid neither adds anything, so $C=1$
+is unchanged.
+\begin{itemize}[leftmargin=*]
+\item \emph{Margin growth.} The bud boosts growth in the outermost tissue,
+  which its grid smears over a band two nodes wide (\cref{sec:growth}), as
+  does the blade's margin channel. On a grid $r$ times finer across
+  ($r=\sqrt C$) the same extra tissue (the same integral across the band) is
+  drawn into the outermost two nodes, $r$ times stronger, and the rest of the
+  old band takes the profile further in. A narrower, stronger band of excess
+  buckles at a shorter wavelength, as a growing margin does, so the edges
+  crinkle more finely as $C$ grows.
+\item \emph{Growth patches.} The bud's growth automaton draws correlated
+  noise with patch radius $\ell$ (\texttt{growth\_correlation}) in nodes.
+  On the opening grid the same rule runs at the finer nodes' scale, and the
+  field is scaled so that its averages over each bud node's patch spread as
+  much as the bud's record does over the petal interior. Only the part those
+  averages do not hold is kept, so the bud's record is unchanged at its own
+  scale and each finer grid adds smaller patches.
+\end{itemize}
 
 \subsection{Relaxation}\label{sec:opening-relax}
 Each step relaxes the control points toward the pose by minimising

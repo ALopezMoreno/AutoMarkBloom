@@ -200,7 +200,9 @@ fn excess_of(growth: &[[f64; 2]], nu: usize, nv: usize) -> Vec<[f64; 2]> {
         }
     }
     let mean = [mean[0] / f64::max(n, 1.0), mean[1] / f64::max(n, 1.0)];
-    growth.iter().map(|g| [(g[0] / mean[0]).max(1.0), (g[1] / mean[1]).max(1.0)]).collect()
+    let e: Vec<[f64; 2]> = growth.iter().map(|g| [(g[0] / mean[0]).max(1.0), (g[1] / mean[1]).max(1.0)]).collect();
+    // Margin growth in the outermost tissue, as finely as this grid draws it.
+    super::detail::concentrate_margins(&e, nu, nv, ru, rv)
 }
 
 impl Petal {
@@ -271,7 +273,7 @@ impl Petal {
             None => vec![1.0; nv],
         };
         // Grown margin: the blade's margin growth at each row and side,
-        // reached as `shape` grows, fading over two columns into the blade.
+        // reached as `shape` grows, in the outermost tissue (`detail::margin_band`).
         let margin = ch.get("margin", p).filter(|m| m.len() >= 4 && m.len() % 2 == 0);
         let shape = g("shape", 0.0);
         let (ru, _) = cells(nu, nv);
@@ -281,7 +283,7 @@ impl Petal {
                 let m = margin.map_or(1.0, |m| {
                     let half = m.len() / 2;
                     let side = if 2 * u < nu - 1 { &m[..half] } else { &m[half..] };
-                    let w = (1.0 - u.min(nu - 1 - u) as f64 / (2.0 * ru)).max(0.0);
+                    let w = super::detail::margin_band(u.min(nu - 1 - u) as f64, ru);
                     1.0 + shape * (at_row(side, fv(v)) - 1.0) * w
                 });
                 let e = self.excess[i];
