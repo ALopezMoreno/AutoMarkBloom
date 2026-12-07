@@ -1,0 +1,15 @@
+{
+  "name": "roll",
+  "kind": "single_petal",
+  "description": "The upper face grows more than the lower across the petal only (rest curvature 5.03 across, none along): rolls back into a tube of about 1.6 turns, so it needs self-contact.",
+  "seed": 1,
+  "rings": 24,
+  "thickness": 0.01,
+  "claw": 0.2,
+  "models": {
+    "prescribed": {
+      "upper": [{"kind": "uniform", "t": [0.02514, 0.0, 0.0]}],
+      "lower": [{"kind": "uniform", "t": [-0.02514, 0.0, 0.0]}]
+    }
+  }
+}
