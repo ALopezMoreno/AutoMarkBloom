@@ -1,0 +1,44 @@
+{
+  "name": "bilayer-reflex",
+  "kind": "single_petal",
+  "description": "Reflex: the upper face grows 6% more along the petal in a band just above the attachment edge (height y < 0.3); the rest of the petal grows evenly. The petal bends back at its base and stays flat beyond.",
+  "seed": 1,
+  "rings": 24,
+  "thickness": 0.01,
+  "claw": 0.2,
+  "models": {
+    "bilayer": {
+      "complexity": 48,
+      "steps": 24,
+      "frames": 6,
+      "both": [
+        {
+          "kind": "profile",
+          "dir": "iso",
+          "amp": 0.2
+        }
+      ],
+      "upper": [
+        {
+          "kind": "profile",
+          "dir": "along",
+          "amp": 0.06,
+          "of": "y",
+          "band": [
+            -0.5,
+            0.3
+          ],
+          "soft": 0.15
+        }
+      ],
+      "noise_mid": {
+        "sigma": 0.002,
+        "patch": 0.3
+      },
+      "noise_diff": {
+        "sigma": 0.0002,
+        "patch": 0.3
+      }
+    }
+  }
+}

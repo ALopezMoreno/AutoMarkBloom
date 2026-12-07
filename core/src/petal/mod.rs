@@ -19,6 +19,7 @@
 //! rest metric; a rest dihedral is the dihedral of the hinge's four
 //! vertices placed on the rest forms' osculating quadric at the edge.
 
+pub mod bilayer;
 pub mod exchange;
 pub mod measure;
 

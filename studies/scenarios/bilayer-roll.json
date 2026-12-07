@@ -1,0 +1,38 @@
+{
+  "name": "bilayer-roll",
+  "kind": "single_petal",
+  "description": "Roll to a tube: the upper face grows 5% more than the lower across the petal (rest curvature about 5 across, none along) while both grow 35% in area. Needs self-contact.",
+  "seed": 1,
+  "rings": 24,
+  "thickness": 0.01,
+  "claw": 0.2,
+  "models": {
+    "bilayer": {
+      "complexity": 48,
+      "steps": 24,
+      "frames": 6,
+      "both": [
+        {
+          "kind": "profile",
+          "dir": "iso",
+          "amp": 0.15
+        }
+      ],
+      "upper": [
+        {
+          "kind": "profile",
+          "dir": "across",
+          "amp": 0.05
+        }
+      ],
+      "noise_mid": {
+        "sigma": 0.003,
+        "patch": 0.3
+      },
+      "noise_diff": {
+        "sigma": 0.0005,
+        "patch": 0.3
+      }
+    }
+  }
+}
