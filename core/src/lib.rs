@@ -40,6 +40,7 @@ pub mod measure;
 pub mod outline;
 pub mod shell;
 pub mod pack;
+pub mod primordium;
 pub mod par;
 pub mod rng;
 pub mod sheet;

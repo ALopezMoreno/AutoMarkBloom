@@ -259,24 +259,162 @@ pub fn energy(mesh: &Mesh, rest: &Rest, x: &[[f64; 3]], grad: &mut [[f64; 3]]) -
 /// FIRE minimisation of `energy` with the vertices in `pinned` held fixed.
 /// Returns the final energy.
 pub fn relax(mesh: &Mesh, rest: &Rest, x: &mut [[f64; 3]], pinned: &[bool], iterations: usize, dt_max: f64) -> f64 {
+    fire(x, pinned, iterations, dt_max, |x, g| energy(mesh, rest, x, g))
+}
+
+/// A petal touching itself: vertex-triangle repulsion within one sheet.
+///
+/// A vertex closer than `gap` (the sheet's thickness) to a triangle of the
+/// same sheet is pushed off with `1/2 k (gap - d)^2`. Triangles near the
+/// vertex along the sheet (any of their vertices within `rings` edges of it)
+/// are skipped: they touch it by construction. The gradient is exact: the
+/// vertex moves along the separation, and the triangle's vertices take the
+/// opposite force by the closest point's barycentric weights.
+#[derive(Clone, Debug)]
+pub struct SelfContact {
+    pub gap: f64,
+    pub k: f64,
+    /// Rebuild the candidate list every this many energy evaluations.
+    pub rebuild_every: usize,
+    /// Per vertex, the sorted triangles it must ignore.
+    skip: Vec<Vec<usize>>,
+    cands: Vec<(usize, usize)>,
+    calls: usize,
+}
+
+impl SelfContact {
+    pub fn new(mesh: &Mesh, gap: f64, k: f64, rings: usize) -> SelfContact {
+        let mut nbr = vec![Vec::new(); mesh.n];
+        for e in &mesh.edges {
+            nbr[e[0]].push(e[1]);
+            nbr[e[1]].push(e[0]);
+        }
+        let mut tris_of = vec![Vec::new(); mesh.n];
+        for (t, tri) in mesh.tris.iter().enumerate() {
+            for &v in tri {
+                tris_of[v].push(t);
+            }
+        }
+        let mut skip = Vec::with_capacity(mesh.n);
+        for v in 0..mesh.n {
+            let mut near = vec![v];
+            let mut frontier = vec![v];
+            for _ in 0..rings {
+                let mut next = Vec::new();
+                for &f in &frontier {
+                    for &g in &nbr[f] {
+                        if !near.contains(&g) {
+                            near.push(g);
+                            next.push(g);
+                        }
+                    }
+                }
+                frontier = next;
+            }
+            let mut ts: Vec<usize> = near.iter().flat_map(|&u| tris_of[u].iter().copied()).collect();
+            ts.sort_unstable();
+            ts.dedup();
+            skip.push(ts);
+        }
+        SelfContact { gap, k, rebuild_every: 25, skip, cands: Vec::new(), calls: 0 }
+    }
+
+    /// Vertex-triangle pairs within `reach` (by bounding boxes), from a
+    /// uniform grid keyed in a BTreeMap so the order never depends on hashing.
+    pub fn rebuild(&mut self, mesh: &Mesh, x: &[[f64; 3]], reach: f64) {
+        let cell = reach.max(1e-9);
+        let key = |p: [f64; 3]| -> [i64; 3] { [0, 1, 2].map(|c| math::floor(p[c] / cell) as i64) };
+        let mut grid: BTreeMap<[i64; 3], Vec<usize>> = BTreeMap::new();
+        for (t, tri) in mesh.tris.iter().enumerate() {
+            let mut lo = [f64::INFINITY; 3];
+            let mut hi = [f64::NEG_INFINITY; 3];
+            for &v in tri {
+                for c in 0..3 {
+                    lo[c] = lo[c].min(x[v][c]);
+                    hi[c] = hi[c].max(x[v][c]);
+                }
+            }
+            let (a, b) = (key(lo), key(hi));
+            for i in a[0]..=b[0] {
+                for j in a[1]..=b[1] {
+                    for k in a[2]..=b[2] {
+                        grid.entry([i, j, k]).or_default().push(t);
+                    }
+                }
+            }
+        }
+        self.cands.clear();
+        for (v, p) in x.iter().enumerate() {
+            let c = key(*p);
+            let mut found = Vec::new();
+            for i in -1..=1 {
+                for j in -1..=1 {
+                    for k in -1..=1 {
+                        if let Some(ts) = grid.get(&[c[0] + i, c[1] + j, c[2] + k]) {
+                            found.extend(ts.iter().copied().filter(|t| self.skip[v].binary_search(t).is_err()));
+                        }
+                    }
+                }
+            }
+            found.sort_unstable();
+            found.dedup();
+            self.cands.extend(found.into_iter().map(|t| (v, t)));
+        }
+    }
+
+    /// Energy and gradient (added into `grad`). Rebuilds candidates every
+    /// `rebuild_every` calls, reaching three gaps out.
+    pub fn energy(&mut self, mesh: &Mesh, x: &[[f64; 3]], grad: &mut [[f64; 3]]) -> f64 {
+        if self.calls % self.rebuild_every.max(1) == 0 {
+            self.rebuild(mesh, x, 3.0 * self.gap);
+        }
+        self.calls += 1;
+        self.energy_fixed(mesh, x, grad)
+    }
+
+    /// Energy over the current candidates only (no rebuild).
+    pub fn energy_fixed(&self, mesh: &Mesh, x: &[[f64; 3]], grad: &mut [[f64; 3]]) -> f64 {
+        let mut e = 0.0;
+        for &(v, t) in &self.cands {
+            let tri = mesh.tris[t];
+            let (a, b, c) = (x[tri[0]], x[tri[1]], x[tri[2]]);
+            let w = crate::energy::closest_on_triangle(x[v], a, b, c);
+            let q = [0, 1, 2].map(|i| w[0] * a[i] + w[1] * b[i] + w[2] * c[i]);
+            let d_vec = sub(x[v], q);
+            let d = norm(d_vec);
+            if d >= self.gap || d < 1e-300 {
+                continue;
+            }
+            let r = self.gap - d;
+            e += 0.5 * self.k * r * r;
+            let s = -self.k * r / d;
+            add_scaled(&mut grad[v], d_vec, s);
+            for k in 0..3 {
+                add_scaled(&mut grad[tri[k]], d_vec, -s * w[k]);
+            }
+        }
+        e
+    }
+}
+
+/// FIRE minimisation of any energy `f(x, grad) -> E` (grad arrives cleared),
+/// with `pinned` vertices held fixed. Returns the final energy.
+pub fn fire<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(x: &mut [[f64; 3]], pinned: &[bool], iterations: usize, dt_max: f64, mut f: F) -> f64 {
     let n = x.len();
     let mut vel = vec![[0.0; 3]; n];
     let mut grad = vec![[0.0; 3]; n];
     let (mut dt, mut alpha, mut since_neg) = (0.1 * dt_max, 0.1, 0usize);
     let mut e = 0.0;
+    let free = |i: usize| !pinned.get(i).copied().unwrap_or(false);
     for _ in 0..iterations {
         grad.iter_mut().for_each(|g| *g = [0.0; 3]);
-        e = energy(mesh, rest, x, &mut grad);
-        let mut p = 0.0;
-        let (mut vn, mut fn_) = (0.0, 0.0);
-        for i in 0..n {
-            if pinned.get(i).copied().unwrap_or(false) {
-                continue;
-            }
-            let f = [-grad[i][0], -grad[i][1], -grad[i][2]];
-            p += dot(f, vel[i]);
+        e = f(x, &mut grad);
+        let (mut p, mut vn, mut fn_) = (0.0, 0.0, 0.0);
+        for i in (0..n).filter(|&i| free(i)) {
+            let g = grad[i];
+            p -= dot(g, vel[i]);
             vn += dot(vel[i], vel[i]);
-            fn_ += dot(f, f);
+            fn_ += dot(g, g);
         }
         let (vn, fn_) = (math::sqrt(vn), math::sqrt(fn_).max(1e-300));
         if p > 0.0 {
@@ -296,10 +434,7 @@ pub fn relax(mesh: &Mesh, rest: &Rest, x: &mut [[f64; 3]], pinned: &[bool], iter
             alpha = 0.1;
             since_neg = 0;
         }
-        for i in 0..n {
-            if pinned.get(i).copied().unwrap_or(false) {
-                continue;
-            }
+        for i in (0..n).filter(|&i| free(i)) {
             for c in 0..3 {
                 vel[i][c] -= dt * grad[i][c];
                 x[i][c] += dt * vel[i][c];
@@ -307,4 +442,17 @@ pub fn relax(mesh: &Mesh, rest: &Rest, x: &mut [[f64; 3]], pinned: &[bool], iter
         }
     }
     e
+}
+
+/// A FIRE time step that is stable for the stiffest vertex of `rest`:
+/// 1 / sqrt(largest sum of stretching stiffness around one vertex). Time
+/// steps for this energy depend strongly on thickness and resolution, so
+/// callers should derive them from the rest state rather than fix them.
+pub fn stable_dt(mesh: &Mesh, rest: &Rest) -> f64 {
+    let mut s = vec![0.0; mesh.n];
+    for (i, e) in mesh.edges.iter().enumerate() {
+        s[e[0]] += rest.k_stretch[i];
+        s[e[1]] += rest.k_stretch[i];
+    }
+    1.0 / math::sqrt(s.iter().cloned().fold(1e-300, f64::max))
 }
