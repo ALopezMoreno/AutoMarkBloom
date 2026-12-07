@@ -79,17 +79,21 @@ fn main() {
     let dt = shell::stable_dt(mesh, &rest) / 3.0;
     let iterations: usize = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(100_000);
     let t0 = Instant::now();
-    let e = shell::fire(&mut x, &pinned, iterations, dt, |x, g| shell::energy(mesh, &rest, x, g) + contact.energy(mesh, x, g));
+    // Converged once no vertex feels more than a hundred-thousandth of the force of
+    // the stiffest edge stretched by one thickness.
+    let ftol = 1e-5 * kmax * h;
+    let (e, used) = shell::fire_until(&mut x, &pinned, iterations, dt, ftol, |x, g| shell::energy(mesh, &rest, x, g) + contact.energy(mesh, x, g));
     let secs = t0.elapsed().as_secs_f64();
 
     let pos: Vec<String> = x.iter().map(|p| format!("[{:.6},{:.6},{:.6}]", p[0], p[1], p[2])).collect();
     let tris: Vec<String> = mesh.tris.iter().map(|t| format!("[{},{},{}]", t[0], t[1], t[2])).collect();
     let json = format!(
-        "{{\"scenario\":\"{scenario}\",\"rings\":{rings},\"vertices\":{},\"thickness\":{h},\"iterations\":{iterations},\"energy\":{e:e},\"seconds\":{secs:.2},\"pos\":[{}],\"tris\":[{}]}}\n",
+        "{{\"scenario\":\"{scenario}\",\"rings\":{rings},\"vertices\":{},\"thickness\":{h},\"iterations\":{used},\"contact_rebuilds\":{},\"energy\":{e:e},\"seconds\":{secs:.2},\"pos\":[{}],\"tris\":[{}]}}\n",
         mesh.n,
+        contact.rebuilds,
         pos.join(","),
         tris.join(",")
     );
     std::fs::write(&out, json).expect("write output");
-    eprintln!("{scenario}: {} vertices, energy {e:.3e}, {secs:.1} s -> {out}", mesh.n);
+    eprintln!("{scenario}: {} vertices, energy {e:.3e}, {used} iterations, {} contact rebuilds, {secs:.1} s -> {out}", mesh.n, contact.rebuilds);
 }

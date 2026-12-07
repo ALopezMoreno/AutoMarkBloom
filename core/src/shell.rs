@@ -274,12 +274,13 @@ pub fn relax(mesh: &Mesh, rest: &Rest, x: &mut [[f64; 3]], pinned: &[bool], iter
 pub struct SelfContact {
     pub gap: f64,
     pub k: f64,
-    /// Rebuild the candidate list every this many energy evaluations.
-    pub rebuild_every: usize,
     /// Per vertex, the sorted triangles it must ignore.
     skip: Vec<Vec<usize>>,
     cands: Vec<(usize, usize)>,
-    calls: usize,
+    /// Positions at the last rebuild.
+    anchor: Vec<[f64; 3]>,
+    /// How many times the candidate list has been rebuilt.
+    pub rebuilds: usize,
 }
 
 impl SelfContact {
@@ -316,7 +317,7 @@ impl SelfContact {
             ts.dedup();
             skip.push(ts);
         }
-        SelfContact { gap, k, rebuild_every: 25, skip, cands: Vec::new(), calls: 0 }
+        SelfContact { gap, k, skip, cands: Vec::new(), anchor: Vec::new(), rebuilds: 0 }
     }
 
     /// Vertex-triangle pairs within `reach` (by bounding boxes), from a
@@ -344,6 +345,8 @@ impl SelfContact {
             }
         }
         self.cands.clear();
+        self.anchor = x.to_vec();
+        self.rebuilds += 1;
         for (v, p) in x.iter().enumerate() {
             let c = key(*p);
             let mut found = Vec::new();
@@ -362,13 +365,22 @@ impl SelfContact {
         }
     }
 
-    /// Energy and gradient (added into `grad`). Rebuilds candidates every
-    /// `rebuild_every` calls, reaching three gaps out.
+    /// Energy and gradient (added into `grad`). Candidates reach three gaps
+    /// out and are rebuilt only once some vertex has moved half a gap since
+    /// the last rebuild: until then no pair outside the list can have come
+    /// within a gap (each side moved less than half a gap, and the list
+    /// reaches a whole gap beyond the 2-gap bounding-box margin), so the
+    /// energy is exact without rebuilding every step.
     pub fn energy(&mut self, mesh: &Mesh, x: &[[f64; 3]], grad: &mut [[f64; 3]]) -> f64 {
-        if self.calls % self.rebuild_every.max(1) == 0 {
+        let limit = 0.25 * self.gap * self.gap;
+        let moved = self.anchor.len() != x.len()
+            || x.iter().zip(&self.anchor).any(|(p, a)| {
+                let d = sub(*p, *a);
+                dot(d, d) > limit
+            });
+        if moved {
             self.rebuild(mesh, x, 3.0 * self.gap);
         }
-        self.calls += 1;
         self.energy_fixed(mesh, x, grad)
     }
 
@@ -399,22 +411,39 @@ impl SelfContact {
 
 /// FIRE minimisation of any energy `f(x, grad) -> E` (grad arrives cleared),
 /// with `pinned` vertices held fixed. Returns the final energy.
-pub fn fire<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(x: &mut [[f64; 3]], pinned: &[bool], iterations: usize, dt_max: f64, mut f: F) -> f64 {
+pub fn fire<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(x: &mut [[f64; 3]], pinned: &[bool], iterations: usize, dt_max: f64, f: F) -> f64 {
+    fire_until(x, pinned, iterations, dt_max, 0.0, f).0
+}
+
+/// As `fire`, but stops early once the largest force on a free vertex is
+/// below `ftol`. Returns the final energy and the iterations used.
+pub fn fire_until<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(
+    x: &mut [[f64; 3]],
+    pinned: &[bool],
+    iterations: usize,
+    dt_max: f64,
+    ftol: f64,
+    mut f: F,
+) -> (f64, usize) {
     let n = x.len();
     let mut vel = vec![[0.0; 3]; n];
     let mut grad = vec![[0.0; 3]; n];
     let (mut dt, mut alpha, mut since_neg) = (0.1 * dt_max, 0.1, 0usize);
     let mut e = 0.0;
     let free = |i: usize| !pinned.get(i).copied().unwrap_or(false);
-    for _ in 0..iterations {
+    for it in 0..iterations {
         grad.iter_mut().for_each(|g| *g = [0.0; 3]);
         e = f(x, &mut grad);
-        let (mut p, mut vn, mut fn_) = (0.0, 0.0, 0.0);
+        let (mut p, mut vn, mut fn_, mut fmax) = (0.0, 0.0, 0.0, 0.0f64);
         for i in (0..n).filter(|&i| free(i)) {
             let g = grad[i];
             p -= dot(g, vel[i]);
             vn += dot(vel[i], vel[i]);
             fn_ += dot(g, g);
+            fmax = fmax.max(dot(g, g));
+        }
+        if math::sqrt(fmax) < ftol {
+            return (e, it);
         }
         let (vn, fn_) = (math::sqrt(vn), math::sqrt(fn_).max(1e-300));
         if p > 0.0 {
@@ -441,7 +470,7 @@ pub fn fire<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(x: &mut [[f64; 3]], p
             }
         }
     }
-    e
+    (e, iterations)
 }
 
 /// A FIRE time step that is stable for the stiffest vertex of `rest`:
