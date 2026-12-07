@@ -28,6 +28,7 @@ pub fn lbfgs<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(x: &mut [[f64; 3]], 
     let mut g = pack(&grad);
     let mut s_hist: Vec<Vec<f64>> = Vec::new();
     let mut y_hist: Vec<Vec<f64>> = Vec::new();
+    let mut failures = 0usize;
     let vdot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(p, q)| p * q).sum::<f64>();
     let gmax = |g: &[f64]| g.chunks(3).map(|c| math::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2])).fold(0.0, f64::max);
     for it in 0..iterations {
@@ -60,7 +61,7 @@ pub fn lbfgs<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(x: &mut [[f64; 3]], 
             // Not a descent direction: restart from steepest descent.
             s_hist.clear();
             y_hist.clear();
-            let sc = 1e-3 / gmax(&g).max(1e-300);
+            let sc = 1e-3 / gmax(&g).max(1e-300) * 0.1f64.powi(failures as i32);
             d = g.iter().map(|v| -sc * v).collect();
             slope = vdot(&g, &d);
         }
@@ -83,9 +84,13 @@ pub fn lbfgs<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(x: &mut [[f64; 3]], 
             step *= 0.5;
         }
         if !accepted {
+            // No decrease along this direction: drop the history and try
+            // again from steepest descent; give up only after several
+            // failures in a row (the caller sees the force left over).
             x.copy_from_slice(&x0);
             e = eval(x, &mut grad);
-            if s_hist.is_empty() {
+            failures += 1;
+            if failures >= 8 {
                 return (e, it);
             }
             s_hist.clear();
@@ -93,6 +98,7 @@ pub fn lbfgs<F: FnMut(&[[f64; 3]], &mut [[f64; 3]]) -> f64>(x: &mut [[f64; 3]], 
             g = pack(&grad);
             continue;
         }
+        failures = 0;
         let g_new = pack(&grad);
         let s: Vec<f64> = d.iter().map(|v| step * v).collect();
         let y: Vec<f64> = g_new.iter().zip(&g).map(|(a, b)| a - b).collect();

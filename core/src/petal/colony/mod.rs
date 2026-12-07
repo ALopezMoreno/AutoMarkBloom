@@ -95,6 +95,8 @@ pub struct Rules {
     pub div_area: f64,
     /// Division size factor for expanding cells.
     pub expanding_div_factor: f64,
+    /// Division size factor at the margin (scaled by the margin signal).
+    pub margin_div_factor: f64,
     /// Target growth rates by fate (log-growth per face per unit time).
     pub rate_proliferative: f64,
     pub rate_expanding: f64,
@@ -143,6 +145,10 @@ pub struct Rules {
     pub mutation_rate: f64,
     pub mutation_angle: f64,
     pub mutation_mu: f64,
+    /// Symplastic coupling: sweeps of neighbour averaging applied to each
+    /// step's growth increments, and the weight of the neighbours.
+    pub symplastic_sweeps: usize,
+    pub symplastic_weight: f64,
     /// Rings of the reference grid that `from_fields` places cells on.
     pub lift_rings: usize,
 }
@@ -154,16 +160,17 @@ impl Default for Rules {
             founder_jitter: 0.04,
             div_area: 0.08,
             expanding_div_factor: 3.0,
+            margin_div_factor: 1.0,
             rate_proliferative: 1.8,
             rate_expanding: 2.2,
             rate_margin: 1.8,
             rate_lobe: 2.6,
             margin_boost: 0.0,
-            aniso_proliferative: 0.1,
-            aniso_expanding: 0.4,
-            aniso_margin: -0.2,
+            aniso_proliferative: 0.0,
+            aniso_expanding: 0.15,
+            aniso_margin: 0.0,
             rate_reversion: 6.0,
-            rate_noise: 0.4,
+            rate_noise: 0.15,
             arrest_rate: 25.0,
             arrest_t0: 0.45,
             arrest_tb: 0.45,
@@ -181,9 +188,11 @@ impl Default for Rules {
             face_across: 0.0,
             logistic_mu: 3.7,
             logistic_spread: 0.25,
-            mutation_rate: 0.08,
+            mutation_rate: 0.04,
             mutation_angle: 0.15,
             mutation_mu: 0.02,
+            symplastic_sweeps: 4,
+            symplastic_weight: 0.6,
             lift_rings: 25,
         }
     }
@@ -514,11 +523,18 @@ impl Colony {
         }
     }
 
-    fn grow(&self, st: &mut State, dt: f64) {
+    /// Each cell's growth increment for this step, then symplastic
+    /// coupling: cells are glued to their neighbours, so tissue can't
+    /// grow differently from one cell to the next; the increments are
+    /// averaged with neighbours over `symplastic_sweeps` sweeps. Gradients
+    /// over many cells survive; cell-to-cell scatter (which would crumple
+    /// a thin sheet at the cell scale) does not.
+    fn grow(&self, st: &mut State, nb: &[Vec<usize>], dt: f64) {
         let r = &self.rules;
-        for i in 0..st.cells.len() {
-            let a = self.aniso(st.cells[i].fate);
-            let c = &mut st.cells[i];
+        let n = st.cells.len();
+        let mut inc: Vec<(Sym2, Sym2)> = Vec::with_capacity(n);
+        for c in &st.cells {
+            let a = self.aniso(c.fate);
             let g = c.rate.max(0.0) * dt;
             let pp = outer(c.polarity);
             let iso = [1.0, 0.0, 1.0];
@@ -527,8 +543,23 @@ impl Colony {
             let across = outer([-c.polarity[1], c.polarity[0]]);
             let shape = sadd(sscale(iso, 1.0 - r.face_across), sscale(across, 2.0 * r.face_across));
             let dd = sscale(shape, g * (r.face_diff + r.face_diff_margin * c.margin_signal));
-            c.upper = sadd(c.upper, sadd(dl, dd));
-            c.lower = sadd(c.lower, sadd(dl, sscale(dd, -1.0)));
+            inc.push((sadd(dl, dd), sadd(dl, sscale(dd, -1.0))));
+        }
+        for _ in 0..r.symplastic_sweeps {
+            let prev = inc.clone();
+            for i in 0..n {
+                if nb[i].is_empty() {
+                    continue;
+                }
+                let m = 1.0 / nb[i].len() as f64;
+                let (su, sl) = nb[i].iter().fold(([0.0; 3], [0.0; 3]), |s, &j| (sadd(s.0, prev[j].0), sadd(s.1, prev[j].1)));
+                let w = r.symplastic_weight;
+                inc[i] = (sadd(sscale(prev[i].0, 1.0 - w), sscale(su, w * m)), sadd(sscale(prev[i].1, 1.0 - w), sscale(sl, w * m)));
+            }
+        }
+        for (c, (du, dl)) in st.cells.iter_mut().zip(inc) {
+            c.upper = sadd(c.upper, du);
+            c.lower = sadd(c.lower, dl);
         }
     }
 
@@ -651,6 +682,8 @@ impl Colony {
             if c.fate == Fate::Expanding {
                 thr *= r.expanding_div_factor;
             }
+            // Marginal meristem: cells near the margin divide smaller.
+            thr *= 1.0 - (1.0 - r.margin_div_factor) * c.margin_signal;
             if Self::grown_area(c, areas[i]) > thr {
                 due.push(i);
             }
@@ -725,14 +758,45 @@ impl PetalModel for Colony {
         let nb = Self::neighbours(st);
         self.signal(st, &nb, rng);
         self.markov(st, signals.t, dt, rng);
-        self.grow(st, dt);
+        self.grow(st, &nb, dt);
         self.divide(st, rng);
         st.t = (st.t + dt).min(1.0);
     }
 
     fn body(&self, st: &State) -> Body {
         let (hd, fields) = Self::as_fields(st);
-        let rest = rest_from_fields(&hd, &fields);
+        let mut rest = rest_from_fields(&hd, &fields);
+        // Stiffness from each triangle's area in its mean rest metric
+        // rather than from Heron on its rest lengths: where neighbouring
+        // cells grew very differently the three lengths need not close a
+        // triangle, and a zero area would make a hinge infinitely stiff.
+        let area: Vec<f64> = hd
+            .mesh
+            .tris
+            .iter()
+            .map(|t| {
+                let (a, b, c) = (st.cells[t[0]].pos, st.cells[t[1]].pos, st.cells[t[2]].pos);
+                let l = (0..3).fold([0.0; 3], |s, k| sadd(s, sscale(sadd(st.cells[t[k]].upper, st.cells[t[k]].lower), 1.0 / 3.0)));
+                tri_area(a, b, c) * math::exp(0.5 * (l[0] + l[2]))
+            })
+            .collect();
+        let mut share = vec![0.0; hd.mesh.edges.len()];
+        let index: std::collections::BTreeMap<(usize, usize), usize> = hd.mesh.edges.iter().enumerate().map(|(i, e)| ((e[0], e[1]), i)).collect();
+        for (t, tri) in hd.mesh.tris.iter().enumerate() {
+            for k in 0..3 {
+                let (p, q) = (tri[k], tri[(k + 1) % 3]);
+                share[index[&(p.min(q), p.max(q))]] += area[t] / 3.0;
+            }
+        }
+        for (i, e) in hd.mesh.edges.iter().enumerate() {
+            let h = 0.5 * (fields.thick[e[0]] + fields.thick[e[1]]);
+            rest.k_stretch[i] = h * share[i] / (rest.length[i] * rest.length[i]).max(1e-300);
+        }
+        for (i, hg) in hd.mesh.hinges.iter().enumerate() {
+            let h = 0.5 * (fields.thick[hg.v[0]] + fields.thick[hg.v[1]]);
+            let l = rest.length[index[&(hg.v[0], hg.v[1])]];
+            rest.k_bend[i] = h * h * h / 12.0 * 3.0 * l * l / (area[hg.tris[0]] + area[hg.tris[1]]).max(1e-300);
+        }
         // Start from the reference plane scaled by the mean linear growth,
         // so relaxation needn't inflate the sheet from primordium size.
         let n = st.cells.len().max(1) as f64;

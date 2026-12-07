@@ -119,8 +119,9 @@ def petal(out, runs):
             draw(ax, pos, tris, face, elev, azim)
             if j == 0:
                 info = man.get("info", {})
+                conv = "" if info.get("converged", True) else ", NOT CONVERGED"
                 ax.set_title(
-                    f"{man['scenario']['name']} / {man['model']} seed {man['seed']}  ({info.get('vertices', '?')} vertices, {man['seconds']:.1f} s)\n"
+                    f"{man['scenario']['name']} / {man['model']} seed {man['seed']}  ({info.get('vertices', '?')} vertices, {man['seconds']:.1f} s{conv})\n"
                     f"waves {meas['margin_waves']:.1f}, margin rms {meas['margin_rms']:.3f}, total K {meas['total_gaussian']:.2f}",
                     loc="left",
                     fontsize=9,

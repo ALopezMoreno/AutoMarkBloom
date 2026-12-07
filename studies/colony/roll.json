@@ -1,0 +1,8 @@
+{
+  "aniso_proliferative": 0.0,
+  "aniso_expanding": 0.0,
+  "aniso_margin": 0.0,
+  "rate_expanding": 1.8,
+  "face_diff": 0.0015,
+  "face_across": 1.0
+}
