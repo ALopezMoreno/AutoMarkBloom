@@ -13,6 +13,13 @@ Template:
 - Status: open / taken into <branch> in <PR>
 ```
 
+## 2026-12-07 The bilayer basis needs about 200 modes to carry the crease frill
+- Study: bilayer gate, transfer of the shared scenarios into the bilayer (`Bilayer::from_fields` on the prescribed fields, same mesh, solver, contact and claw; driver `core/examples/cross_transfer.rs` on `study/cross`)
+- Runs: `cup|roll|frill__bilayer-from-prescribed-k{24..400}__s1__8ef2748f` against `*__prescribed__s1__e9fee1da`
+- Observed: cup and roll come through exactly at every complexity from 24 up (vertex RMS under 1e-4), which also confirms the bilayer's own fields-to-rest-state agrees with `petal::rest_from_fields`. The crease frill does not until complexity 200: field-fit error 64%, 50%, 40%, 27% at k 48, 96, 200, 400; margin waves 3, 4.5, 8, 8 (prescribed 8); surface distance 2.6%, 1.9%, 0.9%, 0.2% of petal size. Even at k 400 the total Gaussian curvature is -4.0 against -7.1: the shape is right but the narrow rim of excess growth (r^30, the outer 5% of the radius) is smoothed out by global modes.
+- Proposed change: explore/bilayer - margin detail is where the basis spends its modes. Consider modes concentrated near the margin (or a margin term in the basis) rather than raising complexity everywhere; and report field-fit error for any scenario with sharp features.
+- Status: open, sent to the bilayer thread.
+
 ## 2026-12-07 Frills are many packed creases, and that needs thin petals and fine meshes
 - Study: frill scenario
 - Runs: `frill__prescribed__s1__9818ac61` (old), `frill__prescribed__s1__e9fee1da` (new)
