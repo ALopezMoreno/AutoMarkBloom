@@ -13,6 +13,18 @@ Template:
 - Status: open / taken into <branch> in <PR>
 ```
 
+## 2026-12-07 Colony gate: shared cup and roll carry over; crease frills are the open problem for the colony
+- Study: colony gate, the colony on the shared scenario files (`study/cross` = main + PR 46 + PR 47 + PR 48), plus the colony thread's own X1 runs (`automark-bloom/colony/ledger/`, seeds 1 to 4)
+- Runs: `cup|roll__colony__s1__1998d7df` against `cup|roll__prescribed__s1__e9fee1da`
+- Observed:
+  - Roll: the colony rolls into a tube like the prescribed fields (2 waves both; margin height over petal size 0.056 against 0.066), tapering toward the base. Cup: shallower than the prescribed cup and slightly twisted (total K 0.08 against 0.21).
+  - X1 (colony against its own coarse-grained fields, colony thread): grow, roll and cup agree within seed-to-seed spread, so at these scales the cells do not shape the petal beyond what their fields say.
+  - Frill: X1 fails. The colony creases at single-cell width (13.5 waves) where its own fields relax to 3 to 4 broad waves; those single-cell creases fold hinges past about 165 degrees and stall the solver. On the thin shared frill (h 0.002) the colony did not finish relaxing in 15 minutes.
+  - Anisotropic growth along a curved polarity field strains a thin sheet by about 3% and crumples it; the clean rolls needed isotropic growth (colony thread).
+- Proposed change: explore/colony - a crease must span several cells: either more cells near the margin (division rules that refine there) or a mechanics guard against hinges folding through (contact currently skips a hinge's own triangles; that guard would belong on main for both branches). Polarity-driven anisotropy needs coupling between neighbours before it can drive rolls.
+- Status: open, sent to the colony thread.
+- Merge note: PR 47 and PR 48 each add one line (`pub mod bilayer;`, `pub mod colony;`) at the same place in `core/src/petal/mod.rs`; whichever reaches main second needs both lines kept.
+
 ## 2026-12-07 The bilayer basis needs about 200 modes to carry the crease frill
 - Study: bilayer gate, transfer of the shared scenarios into the bilayer (`Bilayer::from_fields` on the prescribed fields, same mesh, solver, contact and claw; driver `core/examples/cross_transfer.rs` on `study/cross`)
 - Runs: `cup|roll|frill__bilayer-from-prescribed-k{24..400}__s1__8ef2748f` against `*__prescribed__s1__e9fee1da`
