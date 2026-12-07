@@ -19,6 +19,7 @@ Template:
 - Observed: with h 0.01 and excess spread wide (1 + 0.3 r^4) the petal buckles into one saddle (1.5 margin waves). Andres expects a frill to be many tightly packed creases. A thin petal (h 0.002) with the excess in a narrow rim (r^30) gives 8 waves, but needs 64 rings (6,601 vertices) and takes about 100 s, against 1 to 5 s for the other scenarios.
 - Proposed change: both branches - treat crease-like frills (many short margin waves) as a target the model must reach from its inputs; and solver cost at 6,600+ vertices is now a shared concern (the wavelength scales with sqrt(thickness), so finer creases need finer meshes).
 - Status: shared `frill.json` replaced by the thin-rim version; target and cost raised with both branch threads.
+- Solver check: the colony thread's L-BFGS (`petal/colony/relax.rs` on its branch; 3.5 s against FIRE's 20 s and unconverged on a thick colony bending to a cylinder) gives the same frill (8 waves, total K -7.13) but no speed-up here: 101 s against 103 s with self-contact, 64 s against 69 s without. It takes half FIRE's iterations, at twice the cost each. Self-contact is about a third of the time. So L-BFGS wins when a soft bending mode must travel far (thick sheets rolling up) and not when the sheet is buckling locally; the frill's cost is mesh size, and the next thing to try is a coarse-to-fine start or a cheaper contact search, not the optimiser.
 
 ## 2026-12-07 Pinned claw biases curvature near the base
 - Study: Phase 0 check of fields to rest state
