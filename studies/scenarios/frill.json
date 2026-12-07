@@ -1,15 +1,15 @@
 {
   "name": "frill",
   "kind": "single_petal",
-  "description": "Isotropic growth excess rising toward the margin (1 + 0.3 r^4) on both faces, no face difference: the margin has more tissue than a flat disc can hold.",
+  "description": "Many tightly packed creases along the margin: a thin petal (h 0.002) whose excess growth sits in a narrow rim (1 + 0.3 r^30) on both faces, no face difference. The earlier thick version (h 0.01, r^4) buckled into one saddle instead.",
   "seed": 1,
-  "rings": 24,
-  "thickness": 0.01,
+  "rings": 64,
+  "thickness": 0.002,
   "claw": 0.2,
   "models": {
     "prescribed": {
-      "upper": [{"kind": "radial_power", "amp": 0.3, "power": 4.0}],
-      "lower": [{"kind": "radial_power", "amp": 0.3, "power": 4.0}]
+      "upper": [{"kind": "radial_power", "amp": 0.3, "power": 30.0}],
+      "lower": [{"kind": "radial_power", "amp": 0.3, "power": 30.0}]
     }
   }
 }

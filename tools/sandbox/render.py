@@ -54,7 +54,8 @@ def main():
             if j == 0:
                 ax.set_title(
                     f"{man['scenario']['name']} / {man['model']}  ({man['info'].get('vertices', '?')} vertices, {man['seconds']:.1f} s)\n"
-                    f"waves {meas['margin_waves']:.1f}, margin rms {meas['margin_rms']:.3f}, total K {meas['total_gaussian']:.2f}",
+                    f"waves {meas['margin_waves']:.1f}, margin rms {meas['margin_rms']:.3f}, total K {meas['total_gaussian']:.2f}"
+                    + (f", away |H| {meas['away']['mean_curvature_abs']:.3f}" if meas.get("away") else ""),
                     loc="left",
                     fontsize=10,
                 )

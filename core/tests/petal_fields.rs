@@ -72,3 +72,32 @@ fn face_growth_difference_rolls_to_the_expected_radius() {
         assert!(a[2] < b[2] && c[2] < b[2], "rings {rings}: bent the wrong way: ends {} {} middle {}", a[2], c[2], b[2]);
     }
 }
+
+/// The claw skews curvature near the base only: away from it (one claw
+/// radius from every pinned vertex), a pinned petal's curvature matches a
+/// free one's.
+#[test]
+fn claw_skews_curvature_near_the_base_only() {
+    use automark_core::petal::measure::{away_from_pins, measure_region};
+    let (eps, h, rings) = (0.004, 0.01, 20);
+    let inputs = PrescribedInputs { upper: vec![FieldTerm::Uniform { t: [eps, 0.0, 0.0] }], lower: vec![FieldTerm::Uniform { t: [-eps, 0.0, 0.0] }] };
+    let model = Prescribed { fields: inputs.fields(rings, h), claw: 0.2 };
+    let body = model.body(&model.init(0));
+    let kmax = body.rest.k_stretch.iter().cloned().fold(0.0, f64::max);
+    let dt = shell::stable_dt(&body.mesh, &body.rest);
+    let run = |pinned: &[bool]| {
+        let mut x = body.start.clone();
+        shell::fire_until(&mut x, pinned, 400_000, dt, 1e-10 * kmax * h, |x, g| shell::energy(&body.mesh, &body.rest, x, g));
+        x
+    };
+    let free = run(&vec![false; body.mesh.n]);
+    let held = run(&body.pinned);
+    let near: Vec<bool> = away_from_pins(&body.start, &body.pinned, 0.2).iter().map(|a| !a).collect();
+    let away = away_from_pins(&body.start, &body.pinned, 0.2);
+    let (fa, ha) = (measure_region(&body.mesh, &free, &away), measure_region(&body.mesh, &held, &away));
+    let (fn_, hn) = (measure_region(&body.mesh, &free, &near), measure_region(&body.mesh, &held, &near));
+    let away_err = (ha.mean_curvature_abs - fa.mean_curvature_abs).abs() / fa.mean_curvature_abs;
+    let near_err = (hn.mean_curvature_abs - fn_.mean_curvature_abs).abs() / fn_.mean_curvature_abs;
+    assert!(away_err < 0.05, "away from the claw: pinned |H| {} vs free {}", ha.mean_curvature_abs, fa.mean_curvature_abs);
+    assert!(near_err > 2.0 * away_err, "near the claw the pin should show: near {near_err}, away {away_err}");
+}
