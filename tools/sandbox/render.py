@@ -1,7 +1,11 @@
-"""Render petal_sandbox outputs: one row per file, three views each.
+"""Render runs from the ledger: one row per run folder, three views each.
 
-    python tools/sandbox/render.py out.png frill.json cup.json roll.json
+    python tools/sandbox/render.py out.png <ledger>/runs/<run id> [...]
+
+Each run folder is in the exchange format (core/src/petal/exchange.rs):
+manifest.json, frames.json (the last frame is drawn), measures.json.
 """
+import os
 import json
 import sys
 
@@ -39,13 +43,21 @@ def main():
     out, files = sys.argv[1], sys.argv[2:]
     fig = plt.figure(figsize=(4 * len(VIEWS), 4 * len(files)), dpi=110)
     for i, f in enumerate(files):
-        d = json.load(open(f))
-        pos, tris = np.array(d["pos"]), np.array(d["tris"])
+        man = json.load(open(os.path.join(f, "manifest.json")))
+        frames = json.load(open(os.path.join(f, "frames.json")))
+        meas = json.load(open(os.path.join(f, "measures.json")))
+        tris = np.array(next(fr["tris"] for fr in frames if fr.get("tris")))
+        pos = np.array(frames[-1]["pos"])
         for j, (name, elev, azim) in enumerate(VIEWS):
             ax = fig.add_subplot(len(files), len(VIEWS), i * len(VIEWS) + j + 1, projection="3d")
             draw(ax, pos, tris, elev, azim)
             if j == 0:
-                ax.set_title(f"{d['scenario']}  ({d['vertices']} vertices, {d['seconds']} s)", loc="left", fontsize=11)
+                ax.set_title(
+                    f"{man['scenario']['name']} / {man['model']}  ({man['info'].get('vertices', '?')} vertices, {man['seconds']:.1f} s)\n"
+                    f"waves {meas['margin_waves']:.1f}, margin rms {meas['margin_rms']:.3f}, total K {meas['total_gaussian']:.2f}",
+                    loc="left",
+                    fontsize=10,
+                )
             else:
                 ax.set_title(name, fontsize=9)
     fig.tight_layout()

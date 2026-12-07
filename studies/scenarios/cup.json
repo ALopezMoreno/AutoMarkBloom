@@ -1,0 +1,15 @@
+{
+  "name": "cup",
+  "kind": "single_petal",
+  "description": "The lower face grows slightly more than the upper in every direction (rest curvature 1/1.2 radii): a cup, frustrated because a flat metric can't take a sphere's curvature.",
+  "seed": 1,
+  "rings": 24,
+  "thickness": 0.01,
+  "claw": 0.2,
+  "models": {
+    "prescribed": {
+      "upper": [{"kind": "uniform", "t": [-0.004166, 0.0, -0.004166]}],
+      "lower": [{"kind": "uniform", "t": [0.004166, 0.0, 0.004166]}]
+    }
+  }
+}
