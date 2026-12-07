@@ -13,6 +13,13 @@ Template:
 - Status: open / taken into <branch> in <PR>
 ```
 
+## 2026-12-07 Frills are many packed creases, and that needs thin petals and fine meshes
+- Study: frill scenario
+- Runs: `frill__prescribed__s1__9818ac61` (old), `frill__prescribed__s1__e9fee1da` (new)
+- Observed: with h 0.01 and excess spread wide (1 + 0.3 r^4) the petal buckles into one saddle (1.5 margin waves). Andres expects a frill to be many tightly packed creases. A thin petal (h 0.002) with the excess in a narrow rim (r^30) gives 8 waves, but needs 64 rings (6,601 vertices) and takes about 100 s, against 1 to 5 s for the other scenarios.
+- Proposed change: both branches - treat crease-like frills (many short margin waves) as a target the model must reach from its inputs; and solver cost at 6,600+ vertices is now a shared concern (the wavelength scales with sqrt(thickness), so finer creases need finer meshes).
+- Status: shared `frill.json` replaced by the thin-rim version; target and cost raised with both branch threads.
+
 ## 2026-12-07 Pinned claw biases curvature near the base
 - Study: Phase 0 check of fields to rest state
 - Runs: none in the ledger (unit test `core/tests/petal_fields.rs`)
