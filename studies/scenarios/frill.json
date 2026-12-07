@@ -8,8 +8,31 @@
   "claw": 0.2,
   "models": {
     "prescribed": {
-      "upper": [{"kind": "radial_power", "amp": 0.3, "power": 30.0}],
-      "lower": [{"kind": "radial_power", "amp": 0.3, "power": 30.0}]
+      "upper": [
+        {
+          "kind": "radial_power",
+          "amp": 0.3,
+          "power": 30.0
+        }
+      ],
+      "lower": [
+        {
+          "kind": "radial_power",
+          "amp": 0.3,
+          "power": 30.0
+        }
+      ]
+    },
+    "colony": {
+      "aniso_proliferative": 0.0,
+      "aniso_expanding": 0.0,
+      "aniso_margin": 0.0,
+      "rate_expanding": 1.8,
+      "margin_boost": 0.8,
+      "margin_decay": 0.6,
+      "lobe_rate": 3.0,
+      "rate_lobe": 2.4,
+      "margin_div_factor": 0.4
     }
   }
 }

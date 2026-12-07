@@ -8,8 +8,34 @@
   "claw": 0.2,
   "models": {
     "prescribed": {
-      "upper": [{"kind": "uniform", "t": [0.02514, 0.0, 0.0]}],
-      "lower": [{"kind": "uniform", "t": [-0.02514, 0.0, 0.0]}]
+      "upper": [
+        {
+          "kind": "uniform",
+          "t": [
+            0.02514,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "lower": [
+        {
+          "kind": "uniform",
+          "t": [
+            -0.02514,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    "colony": {
+      "aniso_proliferative": 0.0,
+      "aniso_expanding": 0.0,
+      "aniso_margin": 0.0,
+      "rate_expanding": 1.8,
+      "face_diff": 0.0015,
+      "face_across": 1.0
     }
   }
 }
