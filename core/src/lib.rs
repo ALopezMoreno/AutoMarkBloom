@@ -38,6 +38,7 @@ pub mod latents;
 pub mod math;
 pub mod measure;
 pub mod outline;
+pub mod shell;
 pub mod pack;
 pub mod par;
 pub mod rng;
