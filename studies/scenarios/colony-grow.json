@@ -1,0 +1,11 @@
+{
+  "name": "colony-grow",
+  "kind": "single_petal",
+  "description": "Colony only: 20 founders grown by the default cell rules (a proliferation arrest front moving down from the tip, mild growth along the polarity, symplastic coupling), no face difference and no margin excess. Whatever outline and curvature come out are the rules' own.",
+  "seed": 1,
+  "thickness": 0.01,
+  "claw": 0.2,
+  "models": {
+    "colony": {}
+  }
+}

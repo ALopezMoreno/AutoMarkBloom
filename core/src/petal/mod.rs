@@ -20,6 +20,7 @@
 //! vertices placed on the rest forms' osculating quadric at the edge.
 
 pub mod bilayer;
+pub mod colony;
 pub mod exchange;
 pub mod measure;
 
