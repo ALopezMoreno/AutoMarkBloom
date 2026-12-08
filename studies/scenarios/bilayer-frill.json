@@ -1,0 +1,37 @@
+{
+  "name": "bilayer-frill",
+  "kind": "single_petal",
+  "description": "Frill: extra growth along the margin only (tangential, 1.35x at the margin, rising as r^40, so confined to a thin rim), on a thin petal: the rim has more length than the disc can hold and buckles into many short waves.",
+  "seed": 1,
+  "rings": 48,
+  "thickness": 0.002,
+  "claw": 0.2,
+  "models": {
+    "bilayer": {
+      "complexity": 400,
+      "steps": 24,
+      "frames": 6,
+      "both": [
+        {
+          "kind": "profile",
+          "dir": "iso",
+          "amp": 0.15
+        },
+        {
+          "kind": "profile",
+          "dir": "tangential",
+          "amp": 0.3,
+          "power": 40
+        }
+      ],
+      "noise_mid": {
+        "sigma": 0.002,
+        "patch": 0.3
+      },
+      "noise_diff": {
+        "sigma": 0.0002,
+        "patch": 0.3
+      }
+    }
+  }
+}

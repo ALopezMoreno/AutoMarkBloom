@@ -1,0 +1,49 @@
+{
+  "name": "bilayer-cusp",
+  "kind": "single_petal",
+  "description": "Rose-like margin: the upper face grows 10% more radially in a rim band (margins roll back), and the margin is crowded by extra tangential growth (r^8). Rolled, crowded margins meet in points.",
+  "seed": 1,
+  "rings": 32,
+  "thickness": 0.008,
+  "claw": 0.2,
+  "models": {
+    "bilayer": {
+      "complexity": 96,
+      "steps": 24,
+      "frames": 6,
+      "both": [
+        {
+          "kind": "profile",
+          "dir": "iso",
+          "amp": 0.2
+        },
+        {
+          "kind": "profile",
+          "dir": "tangential",
+          "amp": 0.2,
+          "power": 8
+        }
+      ],
+      "upper": [
+        {
+          "kind": "profile",
+          "dir": "radial",
+          "amp": 0.1,
+          "band": [
+            0.8,
+            1.2
+          ],
+          "soft": 0.15
+        }
+      ],
+      "noise_mid": {
+        "sigma": 0.002,
+        "patch": 0.3
+      },
+      "noise_diff": {
+        "sigma": 0.0002,
+        "patch": 0.3
+      }
+    }
+  }
+}
