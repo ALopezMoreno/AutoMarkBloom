@@ -323,7 +323,25 @@ impl SelfContact {
     /// Vertex-triangle pairs within `reach` (by bounding boxes), from a
     /// uniform grid keyed in a BTreeMap so the order never depends on hashing.
     pub fn rebuild(&mut self, mesh: &Mesh, x: &[[f64; 3]], reach: f64) {
-        let cell = reach.max(1e-9);
+        // Cells no smaller than a typical triangle, so a triangle spans a
+        // few cells however small `reach` is against the mesh (a thin sheet
+        // on coarse cells otherwise fills millions of cells per rebuild);
+        // any cell at least `reach` wide still finds every pair in reach.
+        let mut ext: Vec<f64> = mesh
+            .tris
+            .iter()
+            .map(|t| {
+                (0..3)
+                    .map(|c| {
+                        let v = [x[t[0]][c], x[t[1]][c], x[t[2]][c]];
+                        v.iter().cloned().fold(f64::NEG_INFINITY, f64::max) - v.iter().cloned().fold(f64::INFINITY, f64::min)
+                    })
+                    .fold(0.0, f64::max)
+            })
+            .collect();
+        ext.sort_by(|a, b| a.total_cmp(b));
+        let typical = ext.get(ext.len() / 2).copied().unwrap_or(0.0);
+        let cell = reach.max(typical).max(1e-9);
         let key = |p: [f64; 3]| -> [i64; 3] { [0, 1, 2].map(|c| math::floor(p[c] / cell) as i64) };
         let mut grid: BTreeMap<[i64; 3], Vec<usize>> = BTreeMap::new();
         for (t, tri) in mesh.tris.iter().enumerate() {

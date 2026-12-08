@@ -56,7 +56,9 @@ fn main() {
     // Margin: every boundary vertex except the base edge.
     let hd = half_disc(sc.rings);
     let margin: Vec<bool> = (0..mesh.n).map(|v| !hd.base[v]).collect();
-    let measures = measure::measure(mesh, &x, &margin, 0);
+    let mut measures = measure::measure(mesh, &x, &margin, 0);
+    // Compare curvature away from the claw, where the pin doesn't skew it.
+    measures.away = Some(measure::measure_region(mesh, &x, &measure::away_from_pins(&body.start, &body.pinned, sc.claw)));
 
     let commit = git(&["rev-parse", "HEAD"]);
     let branch = git(&["rev-parse", "--abbrev-ref", "HEAD"]);
@@ -80,12 +82,13 @@ fn main() {
     let frames = vec![Frame { t: 1.0, pos: x, tris: Some(mesh.tris.clone()), fields: Some(model.to_fields(&state)) }];
     let dir = exchange::write_run(Path::new(ledger), &manifest, &frames, &measures).expect("write run");
     eprintln!(
-        "{}: {} vertices, {used} iterations, {secs:.1} s; waves {:.1}, margin rms {:.4}, total K {:.3} -> {}",
+        "{}: {} vertices, {used} iterations, {secs:.1} s; waves {:.1}, margin rms {:.4}, total K {:.3}, away |H| {:.3} -> {}",
         sc.name,
         mesh.n,
         measures.margin_waves,
         measures.margin_rms,
         measures.total_gaussian,
+        measures.away.as_ref().map_or(0.0, |r| r.mean_curvature_abs),
         dir.display()
     );
 }

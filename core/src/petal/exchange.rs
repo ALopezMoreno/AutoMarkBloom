@@ -106,6 +106,11 @@ pub struct IndexEntry {
     pub margin_waves: f64,
     pub margin_rms: f64,
     pub total_gaussian: f64,
+    /// Curvature away from the claw (`Measures::away`), when measured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away_mean_curvature_abs: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away_total_gaussian: Option<f64>,
 }
 
 /// A run id that sorts by scenario, then model, then seed, then commit.
@@ -134,6 +139,8 @@ pub fn write_run(ledger: &Path, manifest: &Manifest, frames: &[Frame], measures:
         margin_waves: measures.margin_waves,
         margin_rms: measures.margin_rms,
         total_gaussian: measures.total_gaussian,
+        away_mean_curvature_abs: measures.away.as_ref().map(|r| r.mean_curvature_abs),
+        away_total_gaussian: measures.away.as_ref().map(|r| r.total_gaussian),
     };
     let mut f = std::fs::OpenOptions::new().create(true).append(true).open(ledger.join("index.jsonl"))?;
     writeln!(f, "{}", serde_json::to_string(&entry).expect("entry serialises"))?;
