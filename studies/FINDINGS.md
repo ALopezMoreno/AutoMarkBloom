@@ -13,6 +13,14 @@ Template:
 - Status: open / taken into <branch> in <PR>
 ```
 
+## 2026-12-08 Self-contact search scaled with thickness, not mesh size
+- Study: colony on the thin shared frill, retried with the fold-through guard (PR 50)
+- Runs: `frill__colony__s1__e2c901e4` (study/cross with PR 50 and this fix)
+- Observed: even with PR 50, the colony did not finish relaxing the thin frill in 25 minutes; 2,000 iterations didn't finish in 4. The time went into `SelfContact::rebuild`: its grid cells were as wide as the contact reach (three thicknesses), so a triangle much larger than the thickness was entered into (edge / reach)^2 cells, millions per rebuild on the colony's mesh. With cells no smaller than a typical triangle (still at least the reach, so no pair is missed) the run takes 66 s (80,000 iterations, the colony sandbox's cap, at 92x the force tolerance), and the prescribed cup and roll are unchanged to the last digit. The colony gives 3.5 broad waves here, not creases.
+- Also: "the same scenario" is not the same relative thickness. Thickness is in primordium radii, and the colony grows about 7.5 times wider than the half-disc (area 87 against 1.5), so h 0.002 is relatively about 7 times thinner for the colony than for the prescribed and bilayer models.
+- Proposed change: main - the grid fix (in PR 46). Both branches - state thickness relative to the grown petal (or scale the colony to the unit half-disc before relaxing) so shared scenarios compare like with like.
+- Status: grid fix in PR 46; thickness scaling open, sent to the colony thread.
+
 ## 2026-12-07 Colony gate: shared cup and roll carry over; crease frills are the open problem for the colony
 - Study: colony gate, the colony on the shared scenario files (`study/cross` = main + PR 46 + PR 47 + PR 48), plus the colony thread's own X1 runs (`automark-bloom/colony/ledger/`, seeds 1 to 4)
 - Runs: `cup|roll__colony__s1__1998d7df` against `cup|roll__prescribed__s1__e9fee1da`
