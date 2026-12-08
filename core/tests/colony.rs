@@ -204,3 +204,21 @@ fn coarse_graining_and_lifting_round_trip() {
     assert!(err < 0.35 * spread, "round-trip error {err}, field spread {spread}");
     assert!(lifted.cells.len() > 900);
 }
+
+#[test]
+fn interior_lateral_inhibition_makes_spaced_fast_patches_across_the_blade() {
+    let rules = Rules { interior_lobe_rate: 1.0, rate_lobe: 2.8, inhibitor_decay: 0.85, aniso_expanding: 0.0, ..Rules::default() };
+    let m = Colony::new(rules, Ingredients::default(), 0.01, 0.2);
+    let mut st = m.init(1);
+    m.develop(&mut st, &mut Pcg32::new(1, 0xB5));
+    let interior: Vec<_> = st.cells.iter().filter(|c| !c.on_arc && !c.on_base).collect();
+    let lobe = interior.iter().filter(|c| c.fate == colony::Fate::Lobe).count();
+    // Patches, not the whole blade and not nothing.
+    let frac = lobe as f64 / interior.len() as f64;
+    assert!((0.2..0.8).contains(&frac), "interior lobe fraction {frac}");
+    // Patches reach well inside, not just next to the margin.
+    assert!(interior.iter().any(|c| c.fate == colony::Fate::Lobe && (c.pos[0] * c.pos[0] + c.pos[1] * c.pos[1]).sqrt() < 0.5));
+    // Off by default: the same seed without the rule has no interior lobes.
+    let (_, plain) = grown(1, Ingredients::default());
+    assert!(plain.cells.iter().all(|c| c.on_arc || c.fate != colony::Fate::Lobe));
+}

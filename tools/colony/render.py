@@ -3,8 +3,9 @@
     python tools/colony/render.py layout out.png <run dir> [...]
         Reference half-disc per run: clonal sectors, base signal, margin
         signal, fate, growth (area stretch) and the triangulation.
-    python tools/colony/render.py petal out.png <run dir> [...]
-        Relaxed petal per run, three views, faces coloured by clone.
+    python tools/colony/render.py petal out.png [--plain] <run dir> [...]
+        Relaxed petal per run, three views, faces coloured by clone
+        (--plain: one colour and an oblique view, so relief reads clearly).
 
 A run dir is in the exchange format plus colony.json (per-cell state).
 """
@@ -101,7 +102,10 @@ def draw(ax, pos, tris, face_rgb, elev, azim):
 
 
 def petal(out, runs):
-    fig = plt.figure(figsize=(4 * len(VIEWS), 4 * len(runs)), dpi=110)
+    plain = "--plain" in runs
+    runs = [r for r in runs if r != "--plain"]
+    views = VIEWS + [("oblique", 45, -60)] if plain else VIEWS
+    fig = plt.figure(figsize=(4 * len(views), 4 * len(runs)), dpi=110)
     for i, run in enumerate(runs):
         man = json.load(open(os.path.join(run, "manifest.json")))
         frames = json.load(open(os.path.join(run, "frames.json")))
@@ -109,13 +113,13 @@ def petal(out, runs):
         tris = np.array(next(fr["tris"] for fr in frames if fr.get("tris")))
         pos = np.array(frames[-1]["pos"])
         cpath = os.path.join(run, "colony.json")
-        if man["model"] == "colony" and os.path.exists(cpath):
+        if not plain and man["model"] == "colony" and os.path.exists(cpath):
             clone = np.array([c["clone"] for c in json.load(open(cpath))["cells"]])
             face = clone_colours(clone.max() + 1)[clone[tris.min(1)]]
         else:
             face = np.tile(np.array([0.93, 0.55, 0.62]), (len(tris), 1))
-        for j, (name, elev, azim) in enumerate(VIEWS):
-            ax = fig.add_subplot(len(runs), len(VIEWS), i * len(VIEWS) + j + 1, projection="3d")
+        for j, (name, elev, azim) in enumerate(views):
+            ax = fig.add_subplot(len(runs), len(views), i * len(views) + j + 1, projection="3d")
             draw(ax, pos, tris, face, elev, azim)
             if j == 0:
                 info = man.get("info", {})

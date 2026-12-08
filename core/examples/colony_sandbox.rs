@@ -130,8 +130,10 @@ fn main() {
     } else {
         st.cells.iter().map(|c| !c.on_base).collect()
     };
+    // The grown sheet's thickness (the scenario's, scaled with the petal).
+    let h = st.cells.iter().map(|c| c.thick).sum::<f64>() / st.cells.len() as f64;
     let t1 = Instant::now();
-    let (x, e, used, rebuilds, resid) = if flag("--grow-only") { (body.start.clone(), 0.0, 0, 0, f64::NAN) } else { settle(&body, sc.thickness, iterations, sc.seed, via_fields) };
+    let (x, e, used, rebuilds, resid) = if flag("--grow-only") { (body.start.clone(), 0.0, 0, 0, f64::NAN) } else { settle(&body, h, iterations, sc.seed, via_fields) };
     let relax_secs = t1.elapsed().as_secs_f64();
     let measures = measure::measure(&body.mesh, &x, &margin, base);
 
@@ -159,6 +161,7 @@ fn main() {
     info.insert("contact_rebuilds".into(), serde_json::json!(rebuilds));
     info.insert("vertices".into(), serde_json::json!(body.mesh.n));
     info.insert("cells".into(), serde_json::json!(st.cells.len()));
+    info.insert("grown_thickness".into(), serde_json::json!(h));
     info.insert("divisions".into(), serde_json::json!(st.divisions));
     info.insert("grow_seconds".into(), serde_json::json!(grow_secs));
     info.insert("relax_seconds".into(), serde_json::json!(relax_secs));

@@ -10,7 +10,14 @@
 //! ```text
 //! E = sum_edges  1/2 k_e (|e| - L_e)^2
 //!   + sum_hinges 1/2 k_h (theta_h - theta0_h)^2
+//!   + sum_hinges 1/2 k_e L_e^2 max(0, |theta_h| - FOLD_LIMIT)^2
+//!   + sum_tris   1/2 k_t max(0, 1 - A_t / (COLLAPSE_LIMIT A0_t))^2
 //! ```
+//!
+//! The last two terms are guards that are zero in any reasonable shape:
+//! they stop neighbouring triangles folding through each other and a
+//! triangle squashing flat, the two ways the plain energy has to stall a
+//! solver on a tightly creased sheet.
 //!
 //! `theta` is the signed dihedral angle across an interior edge (0 = flat),
 //! positive when the sheet folds toward the side its normals point to. The
@@ -66,6 +73,10 @@ pub struct Mesh {
     pub edges: Vec<[usize; 2]>,
     /// Interior edges, in the order of `edges`.
     pub hinges: Vec<Hinge>,
+    /// Per triangle, its edges' indices (edge k runs from corner k to k+1).
+    pub tri_edges: Vec<[usize; 3]>,
+    /// Per hinge, the index of its edge.
+    pub hinge_edge: Vec<usize>,
 }
 
 impl Mesh {
@@ -99,7 +110,18 @@ impl Mesh {
                 _ => return Err(format!("edge ({lo}, {hi}) is shared by {} triangles", uses.len())),
             }
         }
-        Ok(Mesh { n, tris, edges, hinges })
+        let index: BTreeMap<[usize; 2], usize> = edges.iter().enumerate().map(|(i, e)| (*e, i)).collect();
+        let tri_edges = tris
+            .iter()
+            .map(|t| {
+                [0, 1, 2].map(|k| {
+                    let (p, q) = (t[k], t[(k + 1) % 3]);
+                    index[&[p.min(q), p.max(q)]]
+                })
+            })
+            .collect();
+        let hinge_edge = hinges.iter().map(|h| index[&h.v]).collect();
+        Ok(Mesh { n, tris, edges, hinges, tri_edges, hinge_edge })
     }
 
     /// A regular grid of `nu` x `nv` vertices (index v * nu + u), each quad
@@ -245,16 +267,72 @@ pub fn energy(mesh: &Mesh, rest: &Rest, x: &[[f64; 3]], grad: &mut [[f64; 3]]) -
         add_scaled(&mut grad[e[0]], d, -s);
     }
     for (i, h) in mesh.hinges.iter().enumerate() {
-        let r = dihedral(x, h) - rest.angle[i];
+        let th = dihedral(x, h);
+        let r = th - rest.angle[i];
         let k = rest.k_bend[i];
         e_total += 0.5 * k * r * r;
+        // Fold-through guard: past FOLD_LIMIT the hinge is held by a stiff
+        // quadratic wall, as stiff as stretching its edge by its own length
+        // per radian, so two neighbouring triangles never fold flat onto or
+        // through each other (self-contact skips them).
+        let over = th.abs() - FOLD_LIMIT;
+        let mut s = k * r;
+        if over > 0.0 {
+            let ei = mesh.hinge_edge[i];
+            let kg = rest.k_stretch[ei] * rest.length[ei] * rest.length[ei];
+            e_total += 0.5 * kg * over * over;
+            s += kg * over * th.signum();
+        }
         let g = dihedral_grad(x, h);
         for (j, &vtx) in [h.v[0], h.v[1], h.a, h.b].iter().enumerate() {
-            add_scaled(&mut grad[vtx], g[j], k * r);
+            add_scaled(&mut grad[vtx], g[j], s);
+        }
+    }
+    e_total + collapse_guard(mesh, rest, x, grad)
+}
+
+/// Collapse guard: edge springs alone let a triangle squash flat (its
+/// three vertices in a line) at little cost, and at zero area its normal,
+/// and so every hinge's angle, is undefined. Below COLLAPSE_LIMIT of its
+/// rest area a triangle is pushed back open by 1/2 k (1 - A / (c A0))^2
+/// with k its edges' stretching stiffness times their squared rest length.
+fn collapse_guard(mesh: &Mesh, rest: &Rest, x: &[[f64; 3]], grad: &mut [[f64; 3]]) -> f64 {
+    let mut e_total = 0.0;
+    for (t, &ids) in mesh.tris.iter().zip(&mesh.tri_edges) {
+        let a0 = heron(rest.length[ids[0]], rest.length[ids[1]], rest.length[ids[2]]);
+        if a0 <= 0.0 {
+            continue;
+        }
+        let (p0, p1, p2) = (x[t[0]], x[t[1]], x[t[2]]);
+        let n = cross(sub(p1, p0), sub(p2, p0));
+        let a = 0.5 * norm(n);
+        let floor = COLLAPSE_LIMIT * a0;
+        if a >= floor {
+            continue;
+        }
+        let k: f64 = ids.iter().map(|&i| rest.k_stretch[i] * rest.length[i] * rest.length[i]).sum::<f64>() / 3.0;
+        let r = 1.0 - a / floor;
+        e_total += 0.5 * k * r * r;
+        // dA/dx_i = 1/2 nhat x (x_{i+2} - x_{i+1}); dE/dA = -k r / floor.
+        let ln = norm(n).max(1e-300);
+        let nh = [n[0] / ln, n[1] / ln, n[2] / ln];
+        let ps = [p0, p1, p2];
+        for i in 0..3 {
+            let da = cross(nh, sub(ps[(i + 2) % 3], ps[(i + 1) % 3]));
+            add_scaled(&mut grad[t[i]], da, -0.5 * k * r / floor);
         }
     }
     e_total
 }
+
+/// Fraction of its rest area below which `energy` holds a triangle open.
+pub const COLLAPSE_LIMIT: f64 = 0.2;
+
+/// Dihedral angle beyond which `energy` adds the fold-through guard: 0.8 pi
+/// (144 degrees). The plain hinge energy wraps at +-pi, so a hinge that
+/// folds flat jumps to the other side and the solver stalls; real tissue
+/// of finite thickness can't fold that far between neighbouring cells.
+pub const FOLD_LIMIT: f64 = 0.8 * std::f64::consts::PI;
 
 /// FIRE minimisation of `energy` with the vertices in `pinned` held fixed.
 /// Returns the final energy.

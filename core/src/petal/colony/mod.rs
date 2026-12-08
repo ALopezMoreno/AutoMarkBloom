@@ -127,6 +127,10 @@ pub struct Rules {
     /// inhibitor up to `inhibition_threshold`.
     pub lobe_rate: f64,
     pub inhibition_threshold: f64,
+    /// Interior to lobe: the same inhibited hazard for expanding cells
+    /// away from the margin. Patches of fast growth then form across the
+    /// whole blade, spaced by the inhibitor's range.
+    pub interior_lobe_rate: f64,
     /// Polarity: weight of neighbours' polarity and of the base gradient.
     pub polarity_align: f64,
     pub polarity_gradient: f64,
@@ -151,6 +155,12 @@ pub struct Rules {
     pub symplastic_weight: f64,
     /// Rings of the reference grid that `from_fields` places cells on.
     pub lift_rings: usize,
+    /// How the sheet thickens as the petal grows: every cell's thickness is
+    /// multiplied by the tissue's mean linear growth to this power each
+    /// step. At 1 the scenario's thickness is relative to the grown petal,
+    /// as in the prescribed model, whose petal stays near primordium size;
+    /// at 0 it is absolute and a much-grown colony is far thinner.
+    pub thickness_scaling: f64,
 }
 
 impl Default for Rules {
@@ -180,6 +190,7 @@ impl Default for Rules {
             signal_sweeps: 20,
             lobe_rate: 0.0,
             inhibition_threshold: 0.3,
+            interior_lobe_rate: 0.0,
             polarity_align: 0.5,
             polarity_gradient: 1.0,
             polarity_noise: 0.15,
@@ -194,6 +205,7 @@ impl Default for Rules {
             symplastic_sweeps: 4,
             symplastic_weight: 0.6,
             lift_rings: 25,
+            thickness_scaling: 1.0,
         }
     }
 }
@@ -492,19 +504,29 @@ impl Colony {
         let r = &self.rules;
         let markov = self.ingredients.markov;
         for c in st.cells.iter_mut() {
+            let free = (1.0 - c.inhibitor / r.inhibition_threshold.max(1e-9)).max(0.0);
+            let inhibited = move |rate: f64| rate * free;
+            let ca = self.ingredients.cellular_automaton;
+            // Interior lateral inhibition competes with the arrest front.
+            let interior = if ca && !c.on_base && !c.on_arc { inhibited(r.interior_lobe_rate) } else { 0.0 };
+            let mut to_lobe = false;
             let h = match c.fate {
                 Fate::Proliferative if !c.on_base => {
                     let front = r.arrest_t0 + r.arrest_tb * c.base_signal;
-                    r.arrest_rate / (1.0 + math::exp(-(t - front) / 0.04))
+                    let arrest = r.arrest_rate / (1.0 + math::exp(-(t - front) / 0.04));
+                    to_lobe = interior > 0.0 && rng.f64() * (arrest + interior) < interior;
+                    arrest + interior
                 }
-                Fate::Margin if self.ingredients.cellular_automaton => r.lobe_rate * (1.0 - c.inhibitor / r.inhibition_threshold.max(1e-9)).max(0.0),
+                Fate::Margin if ca => inhibited(r.lobe_rate),
+                Fate::Expanding => interior,
                 _ => 0.0,
             };
             c.hazard += h * dt;
             if h > 0.0 && c.hazard >= c.threshold {
                 c.fate = match c.fate {
+                    Fate::Proliferative if to_lobe => Fate::Lobe,
                     Fate::Proliferative => Fate::Expanding,
-                    Fate::Margin => Fate::Lobe,
+                    Fate::Margin | Fate::Expanding => Fate::Lobe,
                     f => f,
                 };
                 c.hazard = 0.0;
@@ -557,9 +579,12 @@ impl Colony {
                 inc[i] = (sadd(sscale(prev[i].0, 1.0 - w), sscale(su, w * m)), sadd(sscale(prev[i].1, 1.0 - w), sscale(sl, w * m)));
             }
         }
+        let mean_linear = inc.iter().map(|(du, dl)| 0.25 * (du[0] + du[2] + dl[0] + dl[2])).sum::<f64>() / n.max(1) as f64;
+        let thicken = math::exp(r.thickness_scaling * mean_linear);
         for (c, (du, dl)) in st.cells.iter_mut().zip(inc) {
             c.upper = sadd(c.upper, du);
             c.lower = sadd(c.lower, dl);
+            c.thick *= thicken;
         }
     }
 
@@ -700,7 +725,9 @@ impl Colony {
             if d.on_arc && !st.cells[i].on_arc {
                 d.fate = Fate::Margin;
             }
-            if !d.on_arc && matches!(d.fate, Fate::Margin | Fate::Lobe) {
+            // A margin cell's inward daughter rejoins the tissue; an
+            // interior lobe cell's daughter stays in its patch.
+            if !d.on_arc && (d.fate == Fate::Margin || (d.fate == Fate::Lobe && st.cells[i].on_arc)) {
                 d.fate = Fate::Proliferative;
             }
             d.generation += 1;

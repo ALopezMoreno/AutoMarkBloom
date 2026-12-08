@@ -12,12 +12,15 @@ cargo build --release --example colony_sandbox
   for seed in 1 2 3 4; do
     echo "$S/colony-grow.json $L --seed $seed"
     echo "$S/colony-grow.json $L --seed $seed --via-fields"
+    # Petal-wide crumpling relaxes slowly: give it a longer cap.
+    echo "$S/colony-petaloid.json $L --seed $seed --iterations 1500000"
+    echo "$S/colony-petaloid.json $L --seed $seed --via-fields --iterations 1500000"
     for sc in frill roll cup; do
-      echo "$S/$sc.json $L --rules studies/colony/$sc.json --seed $seed"
-      echo "$S/$sc.json $L --rules studies/colony/$sc.json --seed $seed --via-fields"
+      echo "$S/$sc.json $L --rules studies/colony/$sc.json --seed $seed --iterations 400000"
+      echo "$S/$sc.json $L --rules studies/colony/$sc.json --seed $seed --via-fields --iterations 400000"
     done
     for off in ca markov logistic; do
-      echo "$S/frill.json $L --rules studies/colony/frill.json --seed $seed --without-$off"
+      echo "$S/frill.json $L --rules studies/colony/frill.json --seed $seed --without-$off --iterations 400000"
     done
   done
 } | xargs -P "$J" -I{} sh -c "$B {} 2>&1 | sed 's/ -> .*//'"
