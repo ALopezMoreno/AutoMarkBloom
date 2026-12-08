@@ -1,0 +1,35 @@
+{
+  "name": "bilayer-crumple",
+  "kind": "single_petal",
+  "description": "Petal-wide crumpling (anemone-type peony petaloids): no margin term; the petal's in-plane growth varies in small patches all over it (Mat\u00e9rn, sd 0.15 in log-growth, patch 0.1 primordium radii), drawn once per petal. Patches that grew more than their neighbours can't lie flat, so the whole petal crumples, differently on every petal.",
+  "seed": 1,
+  "rings": 36,
+  "thickness": 0.002,
+  "claw": 0.2,
+  "models": {
+    "bilayer": {
+      "complexity": 160,
+      "steps": 24,
+      "frames": 6,
+      "both": [
+        {
+          "kind": "profile",
+          "dir": "iso",
+          "amp": 0.2
+        }
+      ],
+      "jitter_mid": {
+        "sigma": 0.15,
+        "patch": 0.1
+      },
+      "noise_mid": {
+        "sigma": 0.002,
+        "patch": 0.3
+      },
+      "noise_diff": {
+        "sigma": 0.0002,
+        "patch": 0.3
+      }
+    }
+  }
+}
