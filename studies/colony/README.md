@@ -31,8 +31,8 @@ primordium's width, as for the prescribed model, which stays near it.
 | Block | Mechanism (rules only, no target shape) |
 |---|---|
 | `frill.json` | Isotropic growth; margin cells and their neighbours grow faster (margin signal), margin cells become fast-growing lobe cells unless a nearby lobe inhibits them (lateral inhibition), and divide smaller (marginal meristem) |
-| `roll.json` | Isotropic growth; the upper face grows 0.15% more than the lower, across the cell polarity only |
-| `cup.json` | Isotropic growth; the lower face grows 0.06% more than the upper, in every direction |
+| `roll.json` | Isotropic growth; the upper face grows 1.05% more than the lower, across the cell polarity only |
+| `cup.json` | Isotropic growth; the lower face grows 0.42% more than the upper, in every direction |
 
 Runs: `tools/colony/gate.sh <ledger>` (all scenarios on seeds 1 to 4, each
 also through its coarse-grained fields, and the frill with each ingredient
