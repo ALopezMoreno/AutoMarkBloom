@@ -193,3 +193,81 @@ fn an_overrolled_strip_does_not_pass_through_itself() {
     assert!(free < 0.005, "without contact the layers should overlap: {free}");
     assert!(touching > 0.7 * 0.01, "with contact the layers keep apart: {touching}");
 }
+
+/// Two triangles sharing an edge, folded by `theta` about it (0 = flat).
+fn hinge_pair(theta: f64) -> (Mesh, Vec<[f64; 3]>) {
+    let mesh = Mesh::new(4, vec![[0, 1, 2], [1, 0, 3]]).unwrap();
+    let x = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.8, 0.0], [0.5, -0.8 * theta.cos(), 0.8 * theta.sin()]];
+    (mesh, x)
+}
+
+#[test]
+fn fold_guard_stops_neighbours_folding_through_each_other() {
+    // A hinge that wants to fold all the way over (rest angle near pi) is
+    // held at the guard; past it the energy rises steeply, and its gradient
+    // stays exact in the guarded range.
+    let (mesh, x0) = hinge_pair(0.0);
+    let length = mesh.edge_lengths(&x0);
+    let (k_stretch, k_bend) = shell::weights(&mesh, &length, &[0.02; 4]);
+    let theta_of = |x: &[[f64; 3]]| mesh.dihedrals(x)[0];
+    let sign = theta_of(&hinge_pair(0.3).1).signum();
+    let rest = Rest { length, k_stretch, angle: vec![sign * 3.1], k_bend };
+    let e_at = |t: f64| {
+        let mut g = vec![[0.0; 3]; 4];
+        shell::energy(&mesh, &rest, &hinge_pair(t).1, &mut g)
+    };
+    // Below the limit only the hinge term acts: lower toward its rest angle.
+    assert!(e_at(2.0) < e_at(1.5));
+    // Past it the wall dominates: energy climbs again before pi.
+    let lim = shell::FOLD_LIMIT;
+    assert!(e_at(lim + 0.3) > 10.0 * e_at(lim));
+    let x = hinge_pair(lim + 0.2).1;
+    let mut g = vec![[0.0; 3]; 4];
+    shell::energy(&mesh, &rest, &x, &mut g);
+    let h = 1e-7;
+    for i in 0..4 {
+        for c in 0..3 {
+            let (mut xp, mut xm) = (x.clone(), x.clone());
+            xp[i][c] += h;
+            xm[i][c] -= h;
+            let mut s = vec![[0.0; 3]; 4];
+            let fd = (shell::energy(&mesh, &rest, &xp, &mut s) - shell::energy(&mesh, &rest, &xm, &mut s)) / (2.0 * h);
+            assert!((fd - g[i][c]).abs() < 1e-5 * (1.0 + fd.abs()), "vertex {i} axis {c}: fd {fd}, grad {}", g[i][c]);
+        }
+    }
+    // Relaxed, it rests at the guard, short of folding flat.
+    let mut y = hinge_pair(lim - 0.1).1;
+    shell::fire_until(&mut y, &[true, true, true, false], 200_000, shell::stable_dt(&mesh, &rest), 1e-12, |x, g| shell::energy(&mesh, &rest, x, g));
+    let t = theta_of(&y).abs();
+    assert!(t > lim - 0.05 && t < lim + 0.2, "settled at {t}, limit {lim}");
+}
+
+#[test]
+fn collapse_guard_holds_a_squashed_triangle_open_with_an_exact_gradient() {
+    let mesh = Mesh::new(3, vec![[0, 1, 2]]).unwrap();
+    let x0 = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.8, 0.0]];
+    let length = mesh.edge_lengths(&x0);
+    let (k_stretch, k_bend) = shell::weights(&mesh, &length, &[0.02; 3]);
+    let rest = Rest { length, k_stretch, angle: vec![], k_bend };
+    // Squashed to 5% of its area, slightly out of plane.
+    let x = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.01], [0.5, 0.04, 0.0]];
+    let mut g = vec![[0.0; 3]; 3];
+    let e = shell::energy(&mesh, &rest, &x, &mut g);
+    let mut plain = Rest { length: rest.length.clone(), k_stretch: rest.k_stretch.clone(), angle: vec![], k_bend: vec![] };
+    plain.length = mesh.edge_lengths(&x);
+    let mut s = vec![[0.0; 3]; 3];
+    // With the squashed shape as rest, only the guard is gone: the guard
+    // carries most of the energy here.
+    assert!(e > 2.0 * shell::energy(&mesh, &plain, &x, &mut s));
+    let h = 1e-7;
+    for i in 0..3 {
+        for c in 0..3 {
+            let (mut xp, mut xm) = (x.clone(), x.clone());
+            xp[i][c] += h;
+            xm[i][c] -= h;
+            let mut s = vec![[0.0; 3]; 3];
+            let fd = (shell::energy(&mesh, &rest, &xp, &mut s) - shell::energy(&mesh, &rest, &xm, &mut s)) / (2.0 * h);
+            assert!((fd - g[i][c]).abs() < 1e-5 * (1.0 + fd.abs()), "vertex {i} axis {c}: fd {fd}, grad {}", g[i][c]);
+        }
+    }
+}
