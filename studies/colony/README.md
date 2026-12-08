@@ -10,7 +10,17 @@ and are not edited on this branch; the blocks here are what goes under
 cargo run --release --example colony_sandbox -- ../studies/scenarios/frill.json <ledger> --rules ../studies/colony/frill.json --seed 1
 ```
 
-`colony-grow.json` in `scenarios/` is colony-only (founders and default rules, no field analogue).
+`colony-grow.json` and `colony-petaloid.json` in `scenarios/` are colony-only (no prescribed-field analogue):
+
+- `colony-grow.json`: founders and the default rules.
+- `colony-petaloid.json`: the default rules plus interior lateral inhibition
+  (`interior_lobe_rate`). Dividing and expanding cells anywhere on the blade
+  can switch to the fast-growing lobe state unless a nearby lobe cell's
+  inhibitor suppresses them, and the switched cell's descendants stay in the
+  patch. The patches are spaced by the inhibitor's range, span many cells
+  because they keep dividing, and buckle the whole blade: the petal-wide
+  crumpling of peony and anemone-centre petaloids, as against the edge
+  frill. Relaxing it is slow (up to about 700k L-BFGS iterations).
 
 | Block | Mechanism (rules only, no target shape) |
 |---|---|

@@ -12,6 +12,9 @@ cargo build --release --example colony_sandbox
   for seed in 1 2 3 4; do
     echo "$S/colony-grow.json $L --seed $seed"
     echo "$S/colony-grow.json $L --seed $seed --via-fields"
+    # Petal-wide crumpling relaxes slowly: give it a longer cap.
+    echo "$S/colony-petaloid.json $L --seed $seed --iterations 1500000"
+    echo "$S/colony-petaloid.json $L --seed $seed --via-fields --iterations 1500000"
     for sc in frill roll cup; do
       echo "$S/$sc.json $L --rules studies/colony/$sc.json --seed $seed"
       echo "$S/$sc.json $L --rules studies/colony/$sc.json --seed $seed --via-fields"
