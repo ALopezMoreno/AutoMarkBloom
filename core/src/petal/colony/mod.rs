@@ -155,6 +155,12 @@ pub struct Rules {
     pub symplastic_weight: f64,
     /// Rings of the reference grid that `from_fields` places cells on.
     pub lift_rings: usize,
+    /// How the sheet thickens as the petal grows: every cell's thickness is
+    /// multiplied by the tissue's mean linear growth to this power each
+    /// step. At 1 the scenario's thickness is relative to the grown petal,
+    /// as in the prescribed model, whose petal stays near primordium size;
+    /// at 0 it is absolute and a much-grown colony is far thinner.
+    pub thickness_scaling: f64,
 }
 
 impl Default for Rules {
@@ -199,6 +205,7 @@ impl Default for Rules {
             symplastic_sweeps: 4,
             symplastic_weight: 0.6,
             lift_rings: 25,
+            thickness_scaling: 1.0,
         }
     }
 }
@@ -572,9 +579,12 @@ impl Colony {
                 inc[i] = (sadd(sscale(prev[i].0, 1.0 - w), sscale(su, w * m)), sadd(sscale(prev[i].1, 1.0 - w), sscale(sl, w * m)));
             }
         }
+        let mean_linear = inc.iter().map(|(du, dl)| 0.25 * (du[0] + du[2] + dl[0] + dl[2])).sum::<f64>() / n.max(1) as f64;
+        let thicken = math::exp(r.thickness_scaling * mean_linear);
         for (c, (du, dl)) in st.cells.iter_mut().zip(inc) {
             c.upper = sadd(c.upper, du);
             c.lower = sadd(c.lower, dl);
+            c.thick *= thicken;
         }
     }
 

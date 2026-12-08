@@ -20,7 +20,13 @@ cargo run --release --example colony_sandbox -- ../studies/scenarios/frill.json 
   patch. The patches are spaced by the inhibitor's range, span many cells
   because they keep dividing, and buckle the whole blade: the petal-wide
   crumpling of peony and anemone-centre petaloids, as against the edge
-  frill. Relaxing it is slow (up to about 700k L-BFGS iterations).
+  frill. Its sheet is thinner (0.003): at the shared 0.01 the same patches
+  give only a few broad buckles.
+
+Thickness is relative to the grown petal (`thickness_scaling`, default 1):
+the sheet thickens with the tissue's mean linear growth, so a scenario's
+thickness means the same for the colony, which grows to about 7 times the
+primordium's width, as for the prescribed model, which stays near it.
 
 | Block | Mechanism (rules only, no target shape) |
 |---|---|

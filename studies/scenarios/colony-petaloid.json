@@ -1,9 +1,9 @@
 {
   "name": "colony-petaloid",
   "kind": "single_petal",
-  "description": "Colony only: the default cell rules plus interior lateral inhibition. Expanding cells anywhere on the blade can switch to a fast-growing state unless a nearby fast cell's inhibitor suppresses them, so spaced patches of excess growth form across the whole petal rather than only at the margin. Meant to give the petal-wide crumpling of peony and anemone-centre petaloids.",
+  "description": "Colony only: the default cell rules plus interior lateral inhibition. Expanding cells anywhere on the blade can switch to a fast-growing state unless a nearby fast cell's inhibitor suppresses them, so spaced patches of excess growth form across the whole petal rather than only at the margin. Meant to give the petal-wide crumpling of peony and anemone-centre petaloids. Thinner than the other scenarios (0.003 of the petal radius): at 0.01 the same patches give only a few broad buckles.",
   "seed": 1,
-  "thickness": 0.01,
+  "thickness": 0.003,
   "claw": 0.2,
   "models": {
     "colony": {
