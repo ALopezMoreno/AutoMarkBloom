@@ -173,3 +173,38 @@ fn relax_budget_keeps_the_same_flower() {
     assert_eq!(a.report.petals, b.report.petals);
     assert_eq!(a.layout.petals.len(), b.layout.petals.len());
 }
+
+/// Sequential initiation (the presets' rule) fills every shell and spaces
+/// each whorl evenly; the batch rule starved alternate shells.
+#[test]
+fn sequential_initiation_fills_every_shell_evenly() {
+    use automark_core::species::Initiation;
+    use automark_core::traits::{STREAM_CA, STREAM_FLOWER};
+    use automark_core::{ca, shells::Shells, FlowerTraits};
+    use std::f64::consts::TAU;
+    for s in [Species::peony(), Species::rose()] {
+        assert_eq!(s.initiation, Initiation::Sequential);
+        let mut cvs = Vec::new();
+        for seed in 1..=12u64 {
+            let p = PlantSeed(seed);
+            let plant = p.traits(&s);
+            let fl = FlowerTraits::draw(0, &s, &plant, &mut p.flower_rng(0, STREAM_FLOWER));
+            let t = fl.apply(&plant);
+            let sh = Shells::new(&t);
+            let lay = ca::run(&t, &sh, &mut p.flower_rng(0, STREAM_CA));
+            for k in 0..t.layers {
+                let mut a: Vec<f64> = lay.petals.iter().filter(|q| q.layer == k).map(|q| q.base_angle).collect();
+                assert!(a.len() >= 2, "{} seed {seed}: shell {k} has {} petals", s.name, a.len());
+                a.sort_by(|x, y| x.total_cmp(y));
+                let gaps: Vec<f64> = (0..a.len()).map(|i| (a[(i + 1) % a.len()] - a[i]).rem_euclid(TAU)).collect();
+                let m = gaps.iter().sum::<f64>() / gaps.len() as f64;
+                let sd = (gaps.iter().map(|g| (g - m) * (g - m)).sum::<f64>() / gaps.len() as f64).sqrt();
+                cvs.push(sd / m);
+            }
+            // Ids run inner to outer, as with batch initiation.
+            assert!(lay.petals.windows(2).all(|w| w[0].layer <= w[1].layer));
+        }
+        let mean_cv = cvs.iter().sum::<f64>() / cvs.len() as f64;
+        assert!(mean_cv < 0.3, "{}: mean gap CV {mean_cv}", s.name);
+    }
+}

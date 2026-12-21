@@ -26,8 +26,20 @@ pub struct Species {
     /// Reach of a primordium's inhibition, as arc length on its shell.
     pub inhibit_sigma: [f64; 2],
     pub inhibit_threshold: [f64; 2],
+    /// Chance a free site opens per pass (batch initiation only).
     pub init_prob: [f64; 2],
-    /// Weight of the layer below's primordia, which staggers layers.
+    /// How primordia are placed (`Initiation`). Missing in older species
+    /// JSON, which keeps the original batch rule.
+    #[serde(default)]
+    pub initiation: Initiation,
+    /// Noise on the inhibition field when the next primordium's site is
+    /// picked, in units of one primordium's peak inhibition (sequential
+    /// initiation only; 0 gives a deterministic, evenly spaced whorl).
+    #[serde(default)]
+    pub init_jitter: [f64; 2],
+    /// Weight of the neighbouring layer's primordia, which staggers layers
+    /// (batch: the layer inside, counted toward the threshold; sequential:
+    /// the layer outside, steering placement only).
     pub stagger: [f64; 2],
     pub up_prob: [f64; 2],
     pub lateral_prob: [f64; 2],
@@ -126,6 +138,18 @@ pub struct Species {
     pub outline: Option<PetalOutline>,
 }
 
+/// How petal primordia are placed on the shells (see `ca`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Initiation {
+    /// Per shell, inner to outer, random order with an inhibition threshold.
+    #[default]
+    Batch,
+    /// One primordium at a time, outermost shell first, each at the site of
+    /// lowest inhibition (inhibition model of phyllotaxis).
+    Sequential,
+}
+
 /// How each layer of petals ends up when open. Pairs are [innermost,
 /// outermost] layer; layers between follow `depth^profile` (depth 0
 /// innermost, 1 outermost), so a large profile keeps most layers near the
@@ -194,6 +218,8 @@ impl Species {
             inhibit_sigma: [0.45, 0.75],
             inhibit_threshold: [0.35, 0.6],
             init_prob: [0.2, 0.45],
+            initiation: Initiation::Sequential,
+            init_jitter: [0.1, 0.3],
             stagger: [0.5, 1.0],
             up_prob: [0.6, 0.9],
             lateral_prob: [0.25, 0.55],
@@ -241,7 +267,10 @@ impl Species {
     /// open petal chord angles, compared by rank from outer to inner, are
     /// within about 6 degrees RMS of the CT rose's 47 petals; open height /
     /// width is 0.41 (CT 0.44); the open flower is about 2.8 bud widths
-    /// across (time-lapses about 2.8). Petal count runs 21-42 (CT 47).
+    /// across (time-lapses about 2.8). Those figures predate sequential
+    /// initiation. With it, and `inhibit_sigma` raised from 0.42-0.55 so the
+    /// outer whorl keeps about five petals, petal count runs 22-49 over seeds
+    /// 1-40 (mean 35; CT 47), about 5.4 on the outer shell falling to 3.5.
     /// Grown outlines (`rose_outline`) open the guard petals broad, widest
     /// at about two thirds of their length.
     pub fn rose() -> Self {
@@ -254,9 +283,11 @@ impl Species {
             max_thickness: [0.03, 0.045],
             edge_thickness: [0.3, 0.45],
             crumple_room: [0.15, 0.35],
-            inhibit_sigma: [0.42, 0.55],
+            inhibit_sigma: [0.46, 0.6],
             inhibit_threshold: [0.45, 0.6],
             init_prob: [0.35, 0.55],
+            initiation: Initiation::Sequential,
+            init_jitter: [0.05, 0.15],
             stagger: [0.4, 0.7],
             up_prob: [0.55, 0.75],
             lateral_prob: [0.6, 0.8],

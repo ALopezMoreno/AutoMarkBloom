@@ -53,6 +53,11 @@ shell starts. The only thing a shell passes to the next one is the list of its
 primordia (for the stagger term below).
 
 \subsection{Phase 1: initiation by inhibition}\label{sec:ca-init}
+There are two initiation rules, chosen per species (\texttt{initiation}). This
+subsection describes the original \emph{batch} rule, which species JSON
+without the field still uses; the built-in presets use the \emph{sequential}
+rule of \cref{sec:ca-seq}, which shares the inhibition field below.
+
 New petals (\emph{primordia}) can only start on row 0, and only where existing
 primordia leave room. A primordium $j$ at angle $\theta_j$ on layer $\ell_j$
 inhibits a cell on layer $k$ at angle $\theta$ by a Gaussian in arc length on
@@ -136,6 +141,43 @@ sets the number of petals directly. A larger $\sigma$ or a smaller $\tau$
 gives fewer, wider-spaced petals; a larger $\beta$ makes the interleaving (and
 the alternation) stronger; a smaller $p_{\mathrm{init}}$ leaves more gaps
 unfilled.
+
+\subsection{Sequential initiation}\label{sec:ca-seq}
+The batch rule has two flaws that show up over many seeds. The stagger term
+counts toward the threshold, so a full layer vetoes most of the next one and
+layer counts alternate (for peony, about 5, 1, 5, 2, 5 petals from the inside
+out); and visiting cells in random order spaces primordia irregularly (gap
+coefficient of variation about 0.4 on the outer ring). Real flowers also
+initiate petals from the outside in. The sequential rule is the inhibition
+model of phyllotaxis (Hofmeister's rule, as simulated by Douady and Couder):
+primordia appear one at a time, each where inhibition is lowest.
+
+Shells are visited from the outermost, $k = L-1$, inward. On shell $k$, let
+$I_k(\theta)$ be the inhibition from this shell's own primordia (the Gaussian
+above, weight 1) and $S_k(\theta)$ the same field from the primordia of shell
+$k+1$, initiated earlier. Repeatedly, among the row-0 cells with
+$I_k(\theta) < \tau$, pick the one minimising
+\[
+  I_k(\theta) + \beta\, S_k(\theta) + \eta\, U_\theta, \qquad U_\theta \sim \Unif[0,1),
+\]
+and start a primordium there; the shell is full when no cell has
+$I_k < \tau$. Here $\eta$ is \texttt{init\_jitter}, drawn per plant. So
+$\sigma$ and $\tau$ with the shell's circumference set the count, $\beta$ only
+steers new primordia into the gaps of the outer whorl and never empties a
+shell, and $\eta$ makes placement stochastic ($\eta = 0$ gives an evenly
+spaced whorl after the first, random, primordium).
+
+Each primordium gets an initiation time $t_j = j/(N-1)$, $j$ its place in the
+sequence and $N$ the total. The height cap follows time rather than layer,
+\[
+  H_j = \clamp\Bigl(\round\bigl(\NP\,(1 - (1-h_{\mathrm{in}})\,t_j)\,\Unif[0.85, 1]\bigr),\; 4,\; \NP\Bigr),
+\]
+so earlier petals may grow taller, and petals within one whorl differ
+slightly. Primordia are then renumbered inner shell to outer, in time order
+within a shell, and Phase 2 runs on each shell as before. All initiation
+draws come before any growth draw on stream 1. Over seeds 1--40 the peony
+preset gives about 7 petals on the outer shell falling to 5 on the inner, with
+no empty shells and an outer gap variation of about 0.19.
 
 \subsection{Phase 2: growth by competition}\label{sec:ca-growth}
 Petals then compete for the rest of the shell in \emph{synchronous sweeps}:
@@ -262,7 +304,9 @@ is decided by a second automaton that runs on each petal's own grid
 
 \subsection{Worked example: seed 11, flower 0}\label{sec:ca-example}
 This example follows the automaton of the bud the viewer shows as its sample
-(plant seed 11, flower 0, peony), step by step. Every number and picture
+(plant seed 11, flower 0, peony), step by step, with the batch initiation rule
+of \cref{sec:ca-init} (the preset now uses the sequential rule,
+\cref{sec:ca-seq}, so the viewer's sample differs). Every number and picture
 below was recorded from the model itself: a docs helper
 (\src{docs/tools/ca-trace}) re-runs the automaton with the same random stream,
 records each intermediate grid, and checks that its final grids equal those

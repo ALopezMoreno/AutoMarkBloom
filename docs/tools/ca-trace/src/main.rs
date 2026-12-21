@@ -26,7 +26,9 @@ fn ang_diff(a: f64, b: f64) -> f64 {
 fn main() {
     let args: Vec<u64> = std::env::args().skip(1).map(|a| a.parse().unwrap()).collect();
     let (seed, index) = (PlantSeed(args[0]), args[1]);
-    let species = Species::peony();
+    // The worked example traces the batch rule (`Initiation::Batch`).
+    let mut species = Species::peony();
+    species.initiation = automark_core::species::Initiation::Batch;
     let plant = seed.traits(&species);
     let flower = FlowerTraits::draw(index, &species, &plant, &mut seed.flower_rng(index, STREAM_FLOWER));
     let t = flower.apply(&plant);

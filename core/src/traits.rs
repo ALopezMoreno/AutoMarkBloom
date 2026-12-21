@@ -56,6 +56,8 @@ pub struct PlantTraits {
     pub inhibit_threshold: f64,
     pub init_prob: f64,
     pub stagger: f64,
+    pub initiation: crate::species::Initiation,
+    pub init_jitter: f64,
     pub up_prob: f64,
     pub lateral_prob: f64,
     pub inner_height: f64,
@@ -166,6 +168,7 @@ impl PlantTraits {
         let bud_egg = r.range(s.bud_egg[0], s.bud_egg[1]);
         let bud_point = r.range(s.bud_point[0], s.bud_point[1]);
         let core_size = r.range(s.core_size[0], s.core_size[1]);
+        let init_jitter = r.range(s.init_jitter[0], s.init_jitter[1]);
         PlantTraits {
             layers,
             aspect,
@@ -176,6 +179,8 @@ impl PlantTraits {
             inhibit_threshold,
             init_prob,
             stagger,
+            initiation: s.initiation,
+            init_jitter,
             up_prob,
             lateral_prob,
             inner_height,
