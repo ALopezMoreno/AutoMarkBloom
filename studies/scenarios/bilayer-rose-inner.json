@@ -1,0 +1,91 @@
+{
+  "name": "bilayer-rose-inner",
+  "kind": "single_petal",
+  "description": "Deep spoon, curving in toward the centre. Face-difference and dome inputs fitted to the cup and bend profiles of the RIKEN CT rose's inner petals (front surfaces 31-46); outline is the CT rose's own fitted blade field. Fit cost 0.043 at the start, 0.008 fitted. Fit: tools/rose/fit_form.py.",
+  "seed": 1,
+  "rings": 20,
+  "thickness": 0.02,
+  "claw": 0.2,
+  "models": {
+    "bilayer": {
+      "complexity": 64,
+      "steps": 48,
+      "frames": 12,
+      "both": [
+        {
+          "kind": "blade",
+          "harmonics": [
+            [
+              0.940795027694578,
+              -0.029866807835338603
+            ],
+            [
+              -0.03787274246323576,
+              0.013979955977218638
+            ],
+            [
+              0.055916125161812796,
+              0.019161832350813916
+            ],
+            [
+              -0.015305678750678947,
+              0.005310013923682403
+            ],
+            [
+              -0.015050960422997323,
+              0.0012278644049276734
+            ]
+          ],
+          "extension": 10.664263384039122
+        },
+        {
+          "kind": "profile",
+          "dir": "tangential",
+          "amp": -0.11158846222366758,
+          "power": 2.0
+        }
+      ],
+      "upper": [
+        {
+          "kind": "profile",
+          "dir": "across",
+          "amp": 0.011108212916046405,
+          "power": 4.0
+        },
+        {
+          "kind": "profile",
+          "dir": "along",
+          "amp": -0.01101138941711756,
+          "of": "y",
+          "band": [
+            -0.5,
+            0.3
+          ],
+          "soft": 0.15
+        },
+        {
+          "kind": "profile",
+          "dir": "along",
+          "amp": 0.00482068234704354,
+          "power": 2.0
+        }
+      ],
+      "lower": [
+        {
+          "kind": "profile",
+          "dir": "across",
+          "amp": 0.007015401431439267
+        }
+      ],
+      "thick_growth": 1.5,
+      "noise_mid": {
+        "sigma": 0.002,
+        "patch": 0.3
+      },
+      "noise_diff": {
+        "sigma": 0.0002,
+        "patch": 0.3
+      }
+    }
+  }
+}

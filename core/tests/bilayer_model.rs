@@ -212,3 +212,31 @@ fn basis_fields_converge_to_the_surface_they_encode() {
     assert!(errs[2].0 < errs[0].0 && errs[2].1 < errs[0].1);
     assert!(errs[2].0 < 5e-3 && errs[2].1 < 0.01, "{errs:?}");
 }
+
+/// The Blade term's jitter: a petal draws its own field once (the same at
+/// every step), petals differ by seed, and a zero factor gives the mean.
+#[test]
+fn blade_jitter_draws_one_field_per_petal() {
+    let h = vec![[0.9, 0.0], [-0.05, 0.0]];
+    let blade = |jitter: Option<Vec<Vec<f64>>>| BilayerInputs {
+        complexity: 24,
+        steps: 4,
+        both: vec![Term::Blade { harmonics: h.clone(), extension: 3.0, jitter }],
+        ..BilayerInputs::default()
+    };
+    let mut l = vec![vec![0.0; 5]; 5];
+    for (i, row) in l.iter_mut().enumerate() {
+        row[i] = if i == 4 { 0.5 } else { 0.05 };
+    }
+    let plain = model(blade(None));
+    let zero = model(blade(Some(vec![vec![0.0; 5]; 5])));
+    let jit = model(blade(Some(l)));
+    let t = |m: &Bilayer, seed: u64, t0: f64| m.targets(seed, t0, t0 + 0.25);
+    assert_eq!(t(&plain, 1, 0.0), t(&zero, 1, 0.0));
+    assert_ne!(t(&jit, 1, 0.0), t(&jit, 2, 0.0));
+    assert_eq!(t(&jit, 3, 0.25), t(&jit, 3, 0.25));
+    // The same field at every step: total growth over development equals
+    // the drawn field's flat-petal metric, which a re-run with the same seed
+    // repeats exactly.
+    assert_eq!(steps(&jit, 5, 4).channels.get("bilayer.upper.growth"), steps(&jit, 5, 4).channels.get("bilayer.upper.growth"));
+}

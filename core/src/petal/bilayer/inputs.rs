@@ -93,7 +93,17 @@ pub enum Term {
     /// from the base point, and the tissue between grows as the planar map
     /// that takes it there (see `outline`). Half of the map's log-metric per
     /// face, so a term listed under `both` grows exactly that flat petal.
-    Blade { harmonics: Vec<[f64; 2]>, extension: f64 },
+    ///
+    /// `jitter`, when given, is the lower-triangular (Cholesky) factor of
+    /// the covariance of `[a1, b1, ..., aK, bK, extension]` across petals:
+    /// each petal draws its own field from it once, so a species fitted to
+    /// measured outlines carries their spread as well as their mean.
+    Blade {
+        harmonics: Vec<[f64; 2]>,
+        extension: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        jitter: Option<Vec<Vec<f64>>>,
+    },
     /// Logistic-map instability along the margin (as in `blade`): the map
     /// `x -> r x (1 - x)` iterated across `sectors` sectors after a burn-in
     /// gives a growth multiplier per sector, fading from apex to base. The
@@ -107,6 +117,26 @@ pub enum Term {
         #[serde(default)]
         power: f64,
     },
+}
+
+/// Smallest extension a jittered petal may draw (the margin must stay
+/// outside the primordium).
+const MIN_EXTENSION: f64 = 0.5;
+
+/// One petal's blade field: the mean plus `jitter * z`, z standard normal
+/// over `[a1, b1, ..., aK, bK, extension]`. A factor must cover all 2K + 1
+/// entries; without one the mean is returned.
+fn blade_draw(h: &[[f64; 2]], extension: f64, jitter: Option<&[Vec<f64>]>, rng: &mut Pcg32) -> (Vec<[f64; 2]>, f64) {
+    let mut x: Vec<f64> = h.iter().flatten().copied().chain(std::iter::once(extension)).collect();
+    if let Some(l) = jitter {
+        assert_eq!(l.len(), x.len(), "blade jitter: factor is {} rows for {} entries", l.len(), x.len());
+        let z: Vec<f64> = (0..x.len()).map(|_| rng.normal()).collect();
+        for (xi, row) in x.iter_mut().zip(l) {
+            *xi += row.iter().zip(&z).map(|(a, b)| a * b).sum::<f64>();
+        }
+    }
+    let ext = x.pop().unwrap_or(extension).max(MIN_EXTENSION);
+    (x.chunks(2).map(|c| [c[0], c[1]]).collect(), ext)
 }
 
 /// A term ready to evaluate (random parts drawn).
@@ -149,13 +179,15 @@ impl Term {
                 band: *band,
                 soft: *soft,
             },
-            Term::Blade { harmonics, extension } => {
+            Term::Blade { harmonics, extension, jitter } => {
+                let (harmonics, extension) = blade_draw(harmonics, *extension, jitter.as_deref(), rng);
+                let harmonics = &harmonics;
                 let gmax = (0..=2000)
                     .map(|i| blade::field(harmonics, 2.0 * (-std::f64::consts::FRAC_PI_2 + std::f64::consts::PI * i as f64 / 2000.0)))
                     .fold(1e-9, f64::max);
                 Ready::Blade {
                     harmonics: harmonics.clone(),
-                    extension: *extension,
+                    extension,
                     gmax,
                 }
             }

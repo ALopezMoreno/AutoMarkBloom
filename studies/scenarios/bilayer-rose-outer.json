@@ -1,0 +1,91 @@
+{
+  "name": "bilayer-rose-outer",
+  "kind": "single_petal",
+  "description": "Reflexed tips: cupped at the base, margins rolled back toward the tip (a saddle there). Face-difference and dome inputs fitted to the cup and bend profiles of the RIKEN CT rose's outer petals (front surfaces 5-14); outline is the CT rose's own fitted blade field. Fit cost 0.143 at the start, 0.093 fitted. Fit: tools/rose/fit_form.py.",
+  "seed": 1,
+  "rings": 20,
+  "thickness": 0.02,
+  "claw": 0.2,
+  "models": {
+    "bilayer": {
+      "complexity": 64,
+      "steps": 48,
+      "frames": 12,
+      "both": [
+        {
+          "kind": "blade",
+          "harmonics": [
+            [
+              0.940795027694578,
+              -0.029866807835338603
+            ],
+            [
+              -0.03787274246323576,
+              0.013979955977218638
+            ],
+            [
+              0.055916125161812796,
+              0.019161832350813916
+            ],
+            [
+              -0.015305678750678947,
+              0.005310013923682403
+            ],
+            [
+              -0.015050960422997323,
+              0.0012278644049276734
+            ]
+          ],
+          "extension": 10.664263384039122
+        },
+        {
+          "kind": "profile",
+          "dir": "tangential",
+          "amp": 0.03063301753069303,
+          "power": 2.0
+        }
+      ],
+      "upper": [
+        {
+          "kind": "profile",
+          "dir": "across",
+          "amp": 0.04539490411150182,
+          "power": 4.0
+        },
+        {
+          "kind": "profile",
+          "dir": "along",
+          "amp": -0.015207851001929186,
+          "of": "y",
+          "band": [
+            -0.5,
+            0.3
+          ],
+          "soft": 0.15
+        },
+        {
+          "kind": "profile",
+          "dir": "along",
+          "amp": 0.0040810888687829805,
+          "power": 2.0
+        }
+      ],
+      "lower": [
+        {
+          "kind": "profile",
+          "dir": "across",
+          "amp": 0.029406768707228036
+        }
+      ],
+      "thick_growth": 1.5,
+      "noise_mid": {
+        "sigma": 0.002,
+        "patch": 0.3
+      },
+      "noise_diff": {
+        "sigma": 0.0002,
+        "patch": 0.3
+      }
+    }
+  }
+}
