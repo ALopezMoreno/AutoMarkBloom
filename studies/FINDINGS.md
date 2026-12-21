@@ -5,6 +5,13 @@ One entry per cross-study result that should change something. Newest first.
 Template:
 
 ```
+## 2026-12-21 Rose fits: outline from photos, form from the CT rose
+- Study: bilayer branch, `tools/rose`
+- Runs: `studies/scenarios/bilayer-rose-*.json`; data and figures in project files `automark-bloom/rose-study/fit/`
+- Observed: the blade field fitted to 3,138 photo petals grows outlines as typical as real roses (median 55%, nearest-rose distance 0.049, the same as rose to rose). Narrow rose claws need extension about 11, which only relaxes cleanly with 12 frames. Spoon-shaped (doubly curved) middle and inner CT petals need in-plane "dome" growth, not just a face difference; outer reflexed tips need a saddle and are still only partly matched.
+- Proposed change: bilayer - default more frames for large extension; try a face-difference term that changes sign along the petal for reflexed tips; in the bloom, make the form inputs a function of the petal's position (outer to inner) from the new initiation.
+- Status: open
+
 ## <date> <short title>
 - Study: X1 to X7, or a scenario
 - Runs: <run ids from the ledger>
