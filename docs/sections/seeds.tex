@@ -82,7 +82,7 @@ order: the layout traits from \texttt{layers} to \texttt{phi\_top\_gap}
 \texttt{size\_potential} to \texttt{latent\_noise}, \texttt{growth\_stages},
 and last \texttt{growth\_correlation}, \texttt{growth\_persistence},
 \texttt{growth\_anisotropy}, \texttt{zigzag\_bending}, \texttt{bud\_egg},
-\texttt{bud\_point} and \texttt{core\_size}. New traits are appended at the
+\texttt{bud\_point}, \texttt{core\_size} and \texttt{init\_jitter}. New traits are appended at the
 end so that adding them leaves every earlier trait of every seed unchanged.
 \end{sloppypar}
 
@@ -106,8 +106,9 @@ Trait & Symbol & Peony range & Meaning \\
 \texttt{crumple\_room} & $\varrho$ & 0.3--0.7 & initial room per layer beyond its thickness, in multiples of $\tmax$ \\
 \texttt{inhibit\_sigma} & $\sigma$ & 0.45--0.75 & reach of a primordium's inhibition (arc length) \\
 \texttt{inhibit\_threshold} & $\tau$ & 0.35--0.6 & initiation allowed below this inhibition \\
-\texttt{init\_prob} & $p_{\mathrm{init}}$ & 0.2--0.45 & chance an uninhibited cell initiates \\
-\texttt{stagger} & $\beta$ & 0.5--1.0 & weight of the layer below's primordia \\
+\texttt{init\_prob} & $p_{\mathrm{init}}$ & 0.2--0.45 & chance an uninhibited cell initiates (batch rule only) \\
+\texttt{stagger} & $\beta$ & 0.5--1.0 & weight of the neighbouring layer's primordia \\
+\texttt{init\_jitter} & $\eta$ & 0.1--0.3 & noise on the inhibition when a site is picked (sequential rule only) \\
 \texttt{up\_prob} & $p_\uparrow$ & 0.6--0.9 & chance a petal claims the empty cell above it \\
 \texttt{lateral\_prob} & $p_\leftrightarrow$ & 0.25--0.55 & chance a petal claims an empty cell beside it \\
 \texttt{inner\_height} & $h_{\mathrm{in}}$ & 0.75--0.9 & fraction of shell height the innermost petals reach \\
@@ -152,7 +153,9 @@ The flower then grows with the plant's traits except that $L$ is its own
 jittered layer count and both \texttt{growth\_rate} and \texttt{size\_potential}
 are multiplied by $\nu$. The species also fixes the relative weights of petal
 types (flat 0.3, cupped 0.6, rolled 0.1 for peony) and the chance a petal
-twists clockwise (0.5), which are drawn per petal as channels.
+twists clockwise (0.5), which are drawn per petal as channels, and
+\texttt{initiation}, the rule that places primordia (sequential for both
+presets, \cref{sec:ca-seq}).
 
 The species also holds the shape of the opening, which is not drawn: the
 splay angle runs from 0.35~rad on the innermost layer to 1.65~rad on the

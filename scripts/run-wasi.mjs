@@ -7,5 +7,11 @@ import { argv, exit } from "node:process";
 const [path, ...args] = argv.slice(2);
 const wasi = new WASI({ version: "preview1", args: [path, ...args], env: {}, returnOnExit: true });
 const module = await WebAssembly.compile(await readFile(path));
-const instance = await WebAssembly.instantiate(module, wasi.getImportObject());
+const imports = wasi.getImportObject();
+// Call fd_write through a JS wrapper. Called directly, V8 takes Node's fast
+// API path, and when uvwasi's allocation there triggers a garbage collection
+// Node segfaults (seen on Node 22 when one shard writes after two flowers).
+const fdWrite = imports.wasi_snapshot_preview1.fd_write;
+imports.wasi_snapshot_preview1.fd_write = (...a) => fdWrite(...a);
+const instance = await WebAssembly.instantiate(module, imports);
 exit(wasi.start(instance));
